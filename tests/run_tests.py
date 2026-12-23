@@ -217,6 +217,17 @@ def run():
         msg = js(f"{sr}.querySelector('.status').textContent")
         check("a missing template shows a clear message", "nope" in msg, msg)
 
+        # 11b. A style option (from a template) is applied inside the card
+        reset()
+        js("window.dashboard = { navigation_templates: { styled: " + __import__("json").dumps({"items": base["items"], "style": ":host { --navigation-card-item-font-size: 33px; } .item { letter-spacing: 2px; }"}) + " } }")
+        js("customElements.get('navigation-card').clearTemplateCache()")
+        make({"type": "custom:navigation-card", "template": "styled"})
+        fs = js("getComputedStyle(document.querySelector('navigation-card')).getPropertyValue('--navigation-card-item-font-size').trim()")
+        ls = js(f"getComputedStyle({sr}.querySelector('.item')).letterSpacing")
+        check("template style sets variables on the card", fs == "33px", fs)
+        check("template style can style inner parts", ls == "2px", ls)
+        check("style comes after the card's own rules", js(f"{sr}.querySelector('.user-style').previousElementSibling.tagName") == "STYLE")
+
         # 12. Validation
         for bad, name in [({"type": "x", "items": "no"}, "items must be a list"), ({"type": "x", "items": [{"name": "A", "second_row": {"text": "x"}}]}, "second row needs a type"), ({"type": "x", "animation_duration": -1}, "negative animation time")]:
             err = js("(c) => { try { document.createElement('navigation-card').setConfig(c); return ''; } catch (e) { return e.message; } }", bad)

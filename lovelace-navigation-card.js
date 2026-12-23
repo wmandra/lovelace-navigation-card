@@ -185,6 +185,10 @@ class NavigationCard extends HTMLElement {
     return NAV_STATE;
   }
 
+  static clearTemplateCache() {
+    NAV_CONFIG_CACHE.clear();
+  }
+
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -385,6 +389,7 @@ class NavigationCard extends HTMLElement {
         .pane.active { opacity: 1; pointer-events: auto; }
         .pane[hidden] { display: none; }
       </style>
+      ${cfg.style ? `<style class="user-style">${String(cfg.style).replace(/<\/style/gi, "")}</style>` : ""}
       <div class="bar ${cfg.overlay ? "overlay" : ""}">
         <div class="anchor left" part="left"></div>
         <div class="middle">

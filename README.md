@@ -55,6 +55,7 @@ items:
 | `animation_duration` | `250` | Milliseconds for the drop-down and crossfade. |
 | `overlay` | `true` | The drop-down floats over the page. `false` pushes the content below down. |
 | `close_on_navigate` | `true` | After navigating from an open row, the new page shows it open and slides it closed. |
+| `style` | none | CSS added inside the card, for example `:host { --navigation-card-font-family: Urbanist; }`. Put it in a template and every view that uses the template gets it. (`card_mod:` on a view's card is not read from a template, because card-mod only looks at the card's own config.) |
 
 ### Items
 
