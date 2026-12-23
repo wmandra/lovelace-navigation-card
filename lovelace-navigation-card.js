@@ -360,16 +360,16 @@ class NavigationCard extends HTMLElement {
         .dot { position: absolute; top: 4px; right: -6px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot-color, #f59e0b); }
         .dot[hidden] { display: none; }
         .drawer {
-          display: grid; grid-template-rows: 0fr; opacity: 0;
+          display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0;
           transition: grid-template-rows var(--nav-dur) ease, opacity var(--nav-dur) ease;
           background: var(--navigation-card-drawer-background, transparent);
         }
         .overlay .drawer { position: absolute; top: 100%; left: 0; right: 0; }
         .drawer.open { grid-template-rows: 1fr; opacity: 1; }
         .no-anim .drawer, .no-anim .pane { transition: none; }
-        .drawer-inner { min-height: 0; overflow: hidden; }
-        .panes { display: grid; }
-        .pane { grid-area: 1 / 1; opacity: 0; pointer-events: none; transition: opacity var(--nav-dur) ease; }
+        .drawer-inner { min-height: 0; min-width: 0; overflow: hidden; }
+        .panes { display: grid; grid-template-columns: minmax(0, 1fr); }
+        .pane { grid-area: 1 / 1; min-width: 0; opacity: 0; pointer-events: none; transition: opacity var(--nav-dur) ease; }
         .pane.active { opacity: 1; pointer-events: auto; }
         .pane[hidden] { display: none; }
       </style>

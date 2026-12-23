@@ -15,6 +15,7 @@
       d.className = "stub";
       d.textContent = cfg.text || cfg.type;
       d.style.height = (cfg.h || 60) + "px";
+      if (cfg.w) d.style.width = cfg.w + "px";
       d.dataset.text = cfg.text || "";
       window.created.push(cfg.text || cfg.type);
       return d;

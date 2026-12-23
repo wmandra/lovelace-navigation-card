@@ -111,6 +111,14 @@ def run():
         h2 = js("document.querySelector('navigation-card').getBoundingClientRect().height")
         check("overlay: false pushes content down", h2 > h1 + 5, f"{h1} vs {h2}")
 
+        # 4b. A very wide second row must not widen the drop-down
+        reset()
+        make({**base, "items": [{"name": "Rooms", "second_row": {"type": "stub", "text": "WIDE", "w": 4000}}]})
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(400)
+        widths = js(f"(() => {{ const r = {sr}; return [r.querySelector('.pane').getBoundingClientRect().width, r.querySelector('.middle').getBoundingClientRect().width]; }})()")
+        check("wide content stays inside the space between the anchors", widths[0] <= widths[1] + 1, widths)
+
         # 5. Item without a row navigates
         reset()
         make(base)
