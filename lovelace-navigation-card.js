@@ -291,8 +291,20 @@ class NavigationCard extends HTMLElement {
     else this._maybeBuild();
   }
 
+  /* Replace only our own nodes, so styles injected by card-mod (or anything else) survive a rebuild.
+   * Ours go first, so card-mod rules placed after them win. */
+  _setContent(html) {
+    const root = this.shadowRoot;
+    root.querySelectorAll("[data-nav]").forEach((n) => n.remove());
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const nodes = [...tpl.content.children];
+    nodes.forEach((n) => n.setAttribute("data-nav", ""));
+    root.prepend(...nodes);
+  }
+
   _renderStatus(message, isError) {
-    this.shadowRoot.innerHTML = `<style>.status{padding:8px 16px;font-size:13px;color:${isError ? "var(--error-color,#db4437)" : "inherit"}}</style><div class="status">${message ? "Navigation card: " + message : ""}</div>`;
+    this._setContent(`<style>.status{padding:8px 16px;font-size:13px;color:${isError ? "var(--error-color,#db4437)" : "inherit"}}</style><div class="status">${message ? "Navigation card: " + message : ""}</div>`);
   }
 
   /* ----- building ----- */
@@ -306,13 +318,13 @@ class NavigationCard extends HTMLElement {
     const cfg = this._config;
     this._built = true;
     this.style.setProperty("--nav-dur", `${cfg.animation_duration}ms`);
-    this.shadowRoot.innerHTML = `
+    this._setContent(`
       <style>
         :host {
           display: block;
           position: relative;
           z-index: var(--navigation-card-z-index, 5);
-          font-family: var(--navigation-card-font-family, inherit);
+          font-family: var(--navigation-card-font-family), system-ui, -apple-system, "Segoe UI", sans-serif;
           color: var(--navigation-card-text-color, var(--primary-text-color));
         }
         .bar {
@@ -330,7 +342,7 @@ class NavigationCard extends HTMLElement {
         .anchor.tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .anchor-text { font-size: var(--navigation-card-anchor-font-size, 28px); font-weight: var(--navigation-card-anchor-font-weight, 300); display: flex; align-items: center; gap: 8px; }
         .clock {
-          font-family: var(--navigation-card-clock-font-family, inherit);
+          font-family: var(--navigation-card-clock-font-family, var(--navigation-card-font-family)), system-ui, -apple-system, "Segoe UI", sans-serif;
           font-size: var(--navigation-card-clock-size, 60px);
           font-weight: var(--navigation-card-clock-weight, 200);
           line-height: var(--navigation-card-clock-line-height, 1.1);
@@ -380,7 +392,7 @@ class NavigationCard extends HTMLElement {
           <div class="drawer" part="drawer"><div class="drawer-inner"><div class="panes"></div></div></div>
         </div>
         <div class="anchor right" part="right"></div>
-      </div>`;
+      </div>`);
     const root = this.shadowRoot;
     this._barEl = root.querySelector(".bar");
     this._top = root.querySelector(".top");

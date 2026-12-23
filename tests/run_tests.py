@@ -74,6 +74,11 @@ def run():
         check("clock shows HH:MM in 24 hour time", re.fullmatch(r"\d\d:\d\d", clock) is not None, clock)
         check("date line is shown", len(js(f"{sr}.querySelector('.date').textContent")) > 5)
 
+        # 1b. Styles added by other code (card-mod) survive and come after ours
+        js("""() => { const c = document.querySelector('navigation-card'); const st = document.createElement('style'); st.id = 'foreign'; st.textContent = ':host{--x:1}'; c.shadowRoot.appendChild(st); c.setConfig(%s); c.hass = makeHass(); }""" % __import__("json").dumps(base))
+        check("a foreign style survives a rebuild", js(f"{sr}.querySelector('#foreign') !== null"))
+        check("our nodes come before the foreign style", js(f"{sr}.firstElementChild.hasAttribute('data-nav')"))
+
         # 2. Open and close
         check("second row closed by default", js(f"!{sr}.querySelector('.drawer').classList.contains('open')"))
         check("no second row card is created before opening", js("window.created.length") == 0, js("window.created"))
