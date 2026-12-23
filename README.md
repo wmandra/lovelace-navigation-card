@@ -1,0 +1,124 @@
+# Navigation Card
+
+[![CI](https://github.com/wmandra/lovelace-navigation-card/actions/workflows/ci.yml/badge.svg)](https://github.com/wmandra/lovelace-navigation-card/actions/workflows/ci.yml)
+
+A top navigation bar for Home Assistant wall dashboards.
+
+- An optional **left anchor** and **right anchor** (text, icon, a clock with date, or any card).
+- A centered row of **items**.
+- A **second row** that drops down under the items. It can be **any card** (for example a [horizontal scroller](https://github.com/wmandra/lovelace-horizontal-scroller-card)), and each item can have its own.
+- Opens and closes with an animation, and keeps working across views: after you navigate from an open row, the new page shows the row open and slides it closed.
+- Config can come from a **dashboard-level template**, so every view uses one definition.
+- Items, anchors and dots can be shown or hidden by conditions (entity state, screen width).
+
+The card is generic. Names, rooms, entities and fonts come from your config and CSS variables.
+
+## Install
+
+Copy `lovelace-navigation-card.js` to `config/www/` and add it as a resource of type JavaScript module (`/local/lovelace-navigation-card.js`). HACS custom repository support is included but untested.
+
+## Example
+
+```yaml
+type: custom:navigation-card
+left:
+  name: Home
+  path: welcome
+right:
+  content: clock        # clock with date
+items:
+  - name: Rooms
+    active_paths: [great_room, kitchen]
+    second_row:
+      type: custom:horizontal-scroller-card
+      cards:
+        - type: tile
+          entity: light.kitchen
+  - name: Cameras
+    path: cameras
+  - name: More
+    indicator:
+      conditions: { condition: state, entity: alarm_control_panel.home, state_not: disarmed }
+      color: "#f59e0b"
+    second_row:
+      type: markdown
+      content: Anything goes here
+```
+
+## Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `template` | none | Name under `navigation_templates` in the dashboard (see below). |
+| `items` | `[]` | The centered top row. |
+| `left`, `right` | none | Anchors. Leave out to hide. |
+| `animation_duration` | `250` | Milliseconds for the drop-down and crossfade. |
+| `overlay` | `true` | The drop-down floats over the page. `false` pushes the content below down. |
+| `close_on_navigate` | `true` | After navigating from an open row, the new page shows it open and slides it closed. |
+
+### Items
+
+| Option | Description |
+| --- | --- |
+| `name`, `icon` | Label and/or icon. |
+| `path` | Where a tap goes. Without a leading `/` it is a view of the current dashboard. |
+| `tap_action` | `navigate` (`navigation_path`), `url` (`url_path`, `new_tab`), `none`, or any other action, which is passed to Home Assistant. |
+| `active_paths` | More paths that mark the item active (underline). Same rules as `path`. |
+| `second_row` | A card config, or a list of `{card, paths}` entries; the first whose `paths` match the current page is used, one without `paths` is the fallback. Created on first open. |
+| `visible` | Condition (or list, all must hold). |
+| `indicator` | `conditions` and `color`: a small dot on the item while the condition holds. |
+
+### Anchors
+
+| Option | Description |
+| --- | --- |
+| `content` | `text` (default for `left`), `clock` (default for `right`) or `card`. |
+| `name`, `icon` | For `text`. |
+| `card` | For `content: card`. The card handles its own taps. |
+| `clock` | `hour12` (default `false`) and `date` (`false` to hide, or Intl options; default weekday, month, day). Uses the Home Assistant language. |
+| `path`, `tap_action` | Same as items. Tapping an anchor for the page you are already on closes an open row. |
+| `visible` | Condition, for example `{condition: screen, min_width: 900}` to drop an anchor on narrow screens. |
+
+### Conditions
+
+`state` (`entity`, `state`, `state_not`), `numeric_state` (`above`, `below`), `screen` (`min_width`, `max_width`, `media_query`), and `and`, `or`, `not` with `conditions`.
+
+## Templates
+
+Add a top-level `navigation_templates` key to the dashboard (raw configuration editor), then use it in each view:
+
+```yaml
+navigation_templates:
+  house:
+    left: { name: Home, path: welcome }
+    right: { content: clock }
+    items:
+      - name: Cameras
+        path: cameras
+```
+
+```yaml
+type: custom:navigation-card
+template: house
+animation_duration: 400   # overrides the template
+```
+
+Objects merge, lists are replaced. Templates are dashboard-level only. The card reads them with the `lovelace/config` call, which is a different mechanism from decluttering-card; unverified on all Home Assistant versions.
+
+## Styling
+
+CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-anchor-gap`, `--navigation-card-item-gap`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
+
+## Notes
+
+- The drop-down overlays the page by default, so opening it never changes the page height. It sits above later cards through `z-index`; whether a sections view lets it escape its cell is unverified.
+- Open state and the last path are kept in the page (and in `sessionStorage` for reloads), because each view builds its own copy of the card.
+- Not built: hold actions, a visual editor for items (YAML editor instead), swipe gestures.
+
+## Development
+
+`python tests/run_tests.py` runs the browser tests (Playwright, Chromium) against `tests/harness.html`, which stubs the Home Assistant pieces. Set `CHROME_PATH` to use an installed Chrome.
+
+## License
+
+MIT

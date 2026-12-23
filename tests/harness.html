@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>navigation-card test harness</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #1f2227; color: #eee; }
+  #host { width: 1000px; margin: 20px; }
+  .stub { background: #4a5568; color: #fff; padding: 4px; }
+</style>
+<div id="host"></div>
+<script>
+  window.created = [];
+  window.loadCardHelpers = async () => ({
+    createCardElement: (cfg) => {
+      const d = document.createElement("div");
+      d.className = "stub";
+      d.textContent = cfg.text || cfg.type;
+      d.style.height = (cfg.h || 60) + "px";
+      d.dataset.text = cfg.text || "";
+      window.created.push(cfg.text || cfg.type);
+      return d;
+    },
+  });
+  customElements.define("ha-form", class extends HTMLElement {});
+  customElements.define("ha-icon", class extends HTMLElement {});
+  window.dashboard = { navigation_templates: {} };
+  window.states = {};
+  window.makeHass = () => ({
+    language: "en",
+    states: window.states,
+    callWS: async () => window.dashboard,
+  });
+  window.makeNav = async (config, wait = 150) => {
+    const host = document.getElementById("host");
+    host.innerHTML = "";
+    const card = document.createElement("navigation-card");
+    card.setConfig(config);
+    host.appendChild(card);
+    card.hass = makeHass();
+    await new Promise((r) => setTimeout(r, wait));
+    return card;
+  };
+</script>
+<script src="../lovelace-navigation-card.js"></script>

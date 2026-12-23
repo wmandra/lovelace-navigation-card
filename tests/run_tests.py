@@ -1,0 +1,228 @@
+"""Browser tests for the card, run in Chromium against tests/harness.html.
+
+Usage: python3 tests/run_tests.py   (set CHROME_PATH to use an installed Chrome)
+"""
+import functools
+import http.server
+import os
+import pathlib
+import threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+failures = []
+
+
+def serve():
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
+    handler.log_message = lambda *a, **k: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def check(name, condition, detail=""):
+    print(("PASS  " if condition else "FAIL  ") + name + (f"  [{detail}]" if detail and not condition else ""))
+    if not condition:
+        failures.append(name)
+
+
+def run():
+    server = serve()
+    url = f"http://127.0.0.1:{server.server_address[1]}/tests/harness.html"
+    with sync_playwright() as p:
+        kwargs = {"args": ["--proxy-bypass-list=127.0.0.1"]}
+        if os.environ.get("CHROME_PATH"):
+            kwargs["executable_path"] = os.environ["CHROME_PATH"]
+            kwargs["args"].append("--no-sandbox")
+        browser = p.chromium.launch(**kwargs)
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
+        page.goto(url)
+
+        def js(expr, arg=None):
+            return page.evaluate(expr, arg)
+
+        def make(config, wait=150):
+            js("([c, w]) => window.makeNav(c, w)", [config, wait])
+
+        def reset(path="/dash/welcome"):
+            js("(p) => { history.replaceState({}, '', p); const s = customElements.get('navigation-card').state; s.openKey = null; s.pending = null; s.path = null; sessionStorage.clear(); window.created = []; }", path)
+
+        sr = "document.querySelector('navigation-card').shadowRoot"
+        rows = {"type": "stub", "text": "ROOMS"}
+        more = {"type": "stub", "text": "MORE"}
+        base = {
+            "type": "custom:navigation-card",
+            "left": {"name": "Home", "path": "welcome"},
+            "right": {"content": "clock"},
+            "items": [
+                {"name": "Rooms", "second_row": rows, "active_paths": ["kitchen"]},
+                {"name": "Cameras", "path": "cameras"},
+                {"name": "More", "second_row": more, "indicator": {"conditions": {"condition": "state", "entity": "sensor.a", "state": "on"}, "color": "#f59e0b"}},
+            ],
+        }
+
+        # 1. Rendering
+        reset()
+        make(base)
+        labels = js(f"[...{sr}.querySelectorAll('.item')].map(e => e.textContent)")
+        check("renders the top items", labels == ["Rooms", "Cameras", "More"], labels)
+        check("left anchor shows its name", js(f"{sr}.querySelector('.left').textContent.trim()") == "Home")
+        clock = js(f"{sr}.querySelector('.clock').textContent")
+        import re
+        check("clock shows HH:MM in 24 hour time", re.fullmatch(r"\d\d:\d\d", clock) is not None, clock)
+        check("date line is shown", len(js(f"{sr}.querySelector('.date').textContent")) > 5)
+
+        # 2. Open and close
+        check("second row closed by default", js(f"!{sr}.querySelector('.drawer').classList.contains('open')"))
+        check("no second row card is created before opening", js("window.created.length") == 0, js("window.created"))
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(400)
+        check("tapping Rooms opens the drop-down", js(f"{sr}.querySelector('.drawer').classList.contains('open')"))
+        check("the card is created on first open", js("window.created") == ["ROOMS"], js("window.created"))
+        check("open item is marked active", js(f"{sr}.querySelectorAll('.item')[0].classList.contains('active')"))
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(400)
+        check("tapping Rooms again closes it", js(f"!{sr}.querySelector('.drawer').classList.contains('open')"))
+        check("closed drawer is inert", js(f"{sr}.querySelector('.drawer').inert"))
+
+        # 3. Switching between rows
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(350)
+        js(f"{sr}.querySelectorAll('.item')[2].click()")
+        page.wait_for_timeout(500)
+        active = js(f"[...{sr}.querySelectorAll('.pane')].map(p => p.classList.contains('active') + ':' + p.hidden)")
+        check("switching crossfades to the other row", active == ["false:true", "true:false"], active)
+        check("the drawer stays open while switching", js(f"{sr}.querySelector('.drawer').classList.contains('open')"))
+
+        # 4. Overlay does not change the bar height
+        reset()
+        make(base)
+        h1 = js("document.querySelector('navigation-card').getBoundingClientRect().height")
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(400)
+        h2 = js("document.querySelector('navigation-card').getBoundingClientRect().height")
+        check("overlay keeps the card height", abs(h1 - h2) < 1, f"{h1} vs {h2}")
+        make({**base, "overlay": False})
+        h1 = js("document.querySelector('navigation-card').getBoundingClientRect().height")
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(400)
+        h2 = js("document.querySelector('navigation-card').getBoundingClientRect().height")
+        check("overlay: false pushes content down", h2 > h1 + 5, f"{h1} vs {h2}")
+
+        # 5. Item without a row navigates
+        reset()
+        make(base)
+        js("window.__loc = 0; window.addEventListener('location-changed', () => window.__loc++)")
+        js(f"{sr}.querySelectorAll('.item')[1].click()")
+        check("item with a path navigates relative to the dashboard", js("location.pathname") == "/dash/cameras", js("location.pathname"))
+        check("navigation fires location-changed", js("window.__loc") == 1)
+        check("active underline follows the path", js(f"{sr}.querySelectorAll('.item')[1].classList.contains('active')"))
+
+        # 6. Open row, navigate: new page mounts open, then animates closed
+        reset()
+        make(base)
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(350)
+        js(f"{sr}.querySelector('.left').click()")  # old copy handles the location change
+        page.wait_for_timeout(400)
+        check("old copy closes on navigation", js(f"!{sr}.querySelector('.drawer').classList.contains('open')"))
+        reset("/dash/welcome")
+        make(base)
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(350)
+        js("""() => {
+          history.pushState({}, '', '/dash/kitchen');
+          window.__newCard = document.createElement('navigation-card');
+          window.__newCard.setConfig(%s);
+          window.__newCard.hass = makeHass();
+          document.body.appendChild(window.__newCard);
+          window.__openAtMount = window.__newCard.shadowRoot.querySelector('.drawer').classList.contains('open');
+          window.dispatchEvent(new CustomEvent('location-changed'));
+        }""" % __import__("json").dumps(base))
+        check("new page mounts with the row open", js("window.__openAtMount") is True)
+        page.wait_for_timeout(600)
+        check("then animates it closed", js("!window.__newCard.shadowRoot.querySelector('.drawer').classList.contains('open')"))
+        check("Rooms is active from active_paths on a room page", js("window.__newCard.shadowRoot.querySelectorAll('.item')[0].classList.contains('active')"))
+        js("window.__newCard.remove()")
+
+        # 7. A plain page load stays closed
+        reset("/dash/kitchen")
+        make(base)
+        check("plain load starts closed", js(f"!{sr}.querySelector('.drawer').classList.contains('open')"))
+
+        # 8. Home on the same page with a row open closes it
+        reset("/dash/welcome")
+        make(base)
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(350)
+        js(f"{sr}.querySelector('.left').click()")
+        page.wait_for_timeout(350)
+        check("Home on its own page closes the row", js(f"!{sr}.querySelector('.drawer').classList.contains('open')"))
+        check("and does not navigate", js("location.pathname") == "/dash/welcome")
+
+        # 9. Visibility conditions and indicator
+        reset()
+        js("window.states = { 'sensor.a': { state: 'off' } }")
+        make({**base, "items": [{**base["items"][0], "visible": {"condition": "state", "entity": "sensor.a", "state": "on"}}, *base["items"][1:]]})
+        hidden = js(f"[...{sr}.querySelectorAll('.item')].map(e => e.hidden)")
+        check("an item can be hidden by a state condition", hidden[0] is True and hidden[1] is False, hidden)
+        dot = js(f"{sr}.querySelectorAll('.item')[2].querySelector('.dot').hidden")
+        check("indicator is hidden while its condition is false", dot is True)
+        js("window.states['sensor.a'].state = 'on'; document.querySelector('navigation-card').hass = makeHass()")
+        dot = js(f"{sr}.querySelectorAll('.item')[2].querySelector('.dot').hidden")
+        hidden = js(f"{sr}.querySelectorAll('.item')[0].hidden")
+        check("indicator and item follow the entity state", dot is False and hidden is False)
+        make({**base, "left": {"name": "Home", "visible": {"condition": "screen", "min_width": 5000}}})
+        check("an anchor hides on a screen condition", js(f"{sr}.querySelector('.left').hidden"))
+        make({**base, "right": None})
+        check("a missing anchor is hidden", js(f"{sr}.querySelector('.right').hidden"))
+
+        # 10. Path variants of the second row
+        reset("/dash/welcome")
+        variants = {**base, "items": [{"name": "Rooms", "second_row": [{"paths": ["welcome"], "card": {"type": "stub", "text": "CARDS"}}, {"card": {"type": "stub", "text": "TEXT"}}]}]}
+        make(variants)
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(300)
+        check("second row variant is chosen by path (welcome)", js("window.created") == ["CARDS"], js("window.created"))
+        reset("/dash/kitchen")
+        make(variants)
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(300)
+        check("second row variant falls back (room page)", js("window.created") == ["TEXT"], js("window.created"))
+
+        # 11. Dashboard-level templates
+        reset()
+        js("window.dashboard = { navigation_templates: { house: " + __import__("json").dumps({"items": base["items"], "left": base["left"], "animation_duration": 100}) + " } }")
+        make({"type": "custom:navigation-card", "template": "house"})
+        labels = js(f"[...{sr}.querySelectorAll('.item')].map(e => e.textContent)")
+        check("template items are used", labels == ["Rooms", "Cameras", "More"], labels)
+        make({"type": "custom:navigation-card", "template": "house", "animation_duration": 400, "left": {"name": "Start"}})
+        check("card config overrides the template", js(f"{sr}.querySelector('.left').textContent.trim()") == "Start" and js("getComputedStyle(document.querySelector('navigation-card')).getPropertyValue('--nav-dur').trim()") == "400ms")
+        make({"type": "custom:navigation-card", "template": "nope"})
+        msg = js(f"{sr}.querySelector('.status').textContent")
+        check("a missing template shows a clear message", "nope" in msg, msg)
+
+        # 12. Validation
+        for bad, name in [({"type": "x", "items": "no"}, "items must be a list"), ({"type": "x", "items": [{"name": "A", "second_row": {"text": "x"}}]}, "second row needs a type"), ({"type": "x", "animation_duration": -1}, "negative animation time")]:
+            err = js("(c) => { try { document.createElement('navigation-card').setConfig(c); return ''; } catch (e) { return e.message; } }", bad)
+            check("rejects: " + name, err != "", err)
+
+        # 13. Editor shows defaults and writes a clean config
+        js("""() => { const e = document.createElement('navigation-card-editor'); e.setConfig({type: 'custom:navigation-card', items: [{name: 'A'}]}); document.body.appendChild(e); window.__ed = e; window.__out = null; e.addEventListener('config-changed', ev => window.__out = ev.detail.config); }""")
+        data = js("window.__ed._form.data")
+        check("editor form shows defaults", data == {"template": "", "animation_duration": 250, "overlay": True, "close_on_navigate": True}, data)
+        js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {template: '', animation_duration: 250, overlay: false, close_on_navigate: true}}}))")
+        out = js("window.__out")
+        check("editor stores only changed options", out == {"type": "custom:navigation-card", "items": [{"name": "A"}], "overlay": False}, out)
+
+        browser.close()
+    server.shutdown()
+    print()
+    print("FAILED: " + ", ".join(failures) if failures else "All checks passed")
+    raise SystemExit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    run()
