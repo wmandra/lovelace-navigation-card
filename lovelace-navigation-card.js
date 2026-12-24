@@ -17,6 +17,7 @@ const NAV_DEFAULTS = {
   animation_duration: 250,
   overlay: true,
   close_on_navigate: true,
+  drawer_background: "",
 };
 
 /* ---------- state kept across views ----------
@@ -164,7 +165,7 @@ function navNormalize(config) {
       out._variants = entries.map((entry, i) => {
         const card = navIsObject(entry) && entry.card && !entry.type ? entry.card : entry;
         if (!navIsObject(card) || !card.type) throw new Error(`Second row ${i + 1} of item ${index + 1} needs a card with a 'type'`);
-        return { card, paths: entry.paths };
+        return { card, paths: entry.paths, drawer_background: entry.drawer_background };
       });
     }
     return out;
@@ -572,6 +573,7 @@ class NavigationCard extends HTMLElement {
     NAV_STATE.path = location.pathname;
     navSaveState();
     const pane = this._ensurePane(index, variant);
+    this._applyDrawerBackground(item, item._variants[variant]);
     this._showPane(pane, instant || !wasOpen);
     this._drawer.inert = false;
     this._drawer.classList.add("open");
@@ -580,6 +582,14 @@ class NavigationCard extends HTMLElement {
       this._barEl.classList.remove("no-anim");
     }
     this._update();
+  }
+
+  /* The drawer's background: the second row's own, else the item's, else the card's, else the theme's
+     --navigation-card-drawer-background (transparent by default). */
+  _applyDrawerBackground(item, variant) {
+    const bg = [variant && variant.drawer_background, item && item.drawer_background, this._config.drawer_background].find((v) => typeof v === "string" && v.trim() !== "");
+    if (bg) this._drawer.style.setProperty("--navigation-card-drawer-background", bg);
+    else this._drawer.style.removeProperty("--navigation-card-drawer-background");
   }
 
   _close() {
@@ -700,12 +710,14 @@ const NAV_LABELS = {
   animation_duration: "Animation time (ms)",
   overlay: "Drop-down overlays the page",
   close_on_navigate: "Close the drop-down after navigating",
+  drawer_background: "Background of the drop-down",
 };
 
 const NAV_HELPERS = {
   template: "Name under navigation_templates in the dashboard. Settings below override the template.",
   overlay: "Off pushes the content below down instead.",
   close_on_navigate: "The new page shows the row open and slides it closed.",
+  drawer_background: "Any CSS background, for example linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)) to keep the row readable over a picture. An item or a second row can set its own in YAML.",
 };
 
 class NavigationCardEditor extends HTMLElement {
@@ -736,6 +748,7 @@ class NavigationCardEditor extends HTMLElement {
       { name: "animation_duration", selector: { number: { min: 0, max: 2000, mode: "box", unit_of_measurement: "ms" } } },
       { name: "overlay", selector: { boolean: {} } },
       { name: "close_on_navigate", selector: { boolean: {} } },
+      { name: "drawer_background", selector: { text: {} } },
     ];
   }
 

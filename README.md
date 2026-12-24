@@ -55,6 +55,7 @@ items:
 | `animation_duration` | `250` | Milliseconds for the drop-down. Switching between rows is instant: a fade would stop blurred buttons from showing the page behind them. |
 | `overlay` | `true` | The drop-down floats over the page. `false` pushes the content below down. |
 | `close_on_navigate` | `true` | After navigating from an open row, the new page shows it open and slides it closed. |
+| `drawer_background` | transparent | Any CSS `background` for the drop-down row, for example a dark gradient so the row stays readable over a camera picture: `linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0))`. A view's card can set it to override the template; an item or one `second_row` entry can set its own (most specific wins). `--navigation-card-drawer-background` does the same for the whole card from CSS. |
 | `style` | none | CSS added inside the card, for example `:host { --navigation-card-font-family: Urbanist; }`. Put it in a template and every view that uses the template gets it. (`card_mod:` on a view's card is not read from a template, because card-mod only looks at the card's own config.) |
 
 ### Items
@@ -65,7 +66,8 @@ items:
 | `path` | Where a tap goes. Without a leading `/` it is a view of the current dashboard. |
 | `tap_action` | `navigate` (`navigation_path`), `url` (`url_path`, `new_tab`), `none`, or any other action, which is passed to Home Assistant. |
 | `active_paths` | More paths that mark the item active (underline). Same rules as `path`. |
-| `second_row` | A card config, or a list of `{card, paths}` entries; the first whose `paths` match the current page is used, one without `paths` is the fallback. Created on first open. |
+| `drawer_background` | Background for this item's drop-down (see the card option). |
+| `second_row` | A card config, or a list of `{card, paths, drawer_background}` entries; the first whose `paths` match the current page is used, one without `paths` is the fallback. Created on first open. |
 | `visible` | Condition (or list, all must hold). |
 | `indicator` | `conditions` and `color`: a small dot on the item while the condition holds. |
 

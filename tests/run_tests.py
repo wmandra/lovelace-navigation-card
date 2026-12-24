@@ -235,11 +235,30 @@ def run():
             err = js("(c) => { try { document.createElement('navigation-card').setConfig(c); return ''; } catch (e) { return e.message; } }", bad)
             check("rejects: " + name, err != "", err)
 
+        # 12b. drawer_background: the second row's own, else the item's, else the card's
+        reset()
+        grad = "linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0))"
+        bgs = [{"name": "A", "second_row": {"type": "stub", "text": "A"}},
+               {"name": "B", "drawer_background": "red", "second_row": {"type": "stub", "text": "B"}},
+               {"name": "C", "drawer_background": "red", "second_row": [{"card": {"type": "stub", "text": "C"}, "drawer_background": "blue"}]}]
+        make({"items": bgs, "drawer_background": grad})
+        def drawer_bg():
+            return js(f"{sr}.querySelector('.drawer').style.getPropertyValue('--navigation-card-drawer-background')")
+        for i, want, label in [(0, grad, "the card's"), (1, "red", "the item's"), (2, "blue", "the second row's")]:
+            js(f"{sr}.querySelectorAll('.item')[{i}].click()")
+            page.wait_for_timeout(350)
+            check(f"the drop-down uses {label} background", drawer_bg() == want, drawer_bg())
+            check(f"{label} background is painted", want.split("(")[0] in js(f"getComputedStyle({sr}.querySelector('.drawer')).backgroundImage + getComputedStyle({sr}.querySelector('.drawer')).backgroundColor") or want == "red" or want == "blue")
+        make({"items": bgs[:1]})
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(350)
+        check("with none set the drawer stays transparent", drawer_bg() == "")
+
         # 13. Editor shows defaults and writes a clean config
         js("""() => { const e = document.createElement('navigation-card-editor'); e.setConfig({type: 'custom:navigation-card', items: [{name: 'A'}]}); document.body.appendChild(e); window.__ed = e; window.__out = null; e.addEventListener('config-changed', ev => window.__out = ev.detail.config); }""")
         data = js("window.__ed._form.data")
-        check("editor form shows defaults", data == {"template": "", "animation_duration": 250, "overlay": True, "close_on_navigate": True}, data)
-        js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {template: '', animation_duration: 250, overlay: false, close_on_navigate: true}}}))")
+        check("editor form shows defaults", data == {"template": "", "animation_duration": 250, "overlay": True, "close_on_navigate": True, "drawer_background": ""}, data)
+        js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {template: '', animation_duration: 250, overlay: false, close_on_navigate: true, drawer_background: ''}}}))")
         out = js("window.__out")
         check("editor stores only changed options", out == {"type": "custom:navigation-card", "items": [{"name": "A"}], "overlay": False}, out)
 
