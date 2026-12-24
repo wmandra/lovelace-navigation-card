@@ -72,6 +72,8 @@ def run():
         clock = js(f"{sr}.querySelector('.clock').textContent")
         import re
         check("clock shows HH:MM in 24 hour time", re.fullmatch(r"\d\d:\d\d", clock) is not None, clock)
+        ta = js(f"[getComputedStyle({sr}.querySelector('.clock')).textAlign, getComputedStyle({sr}.querySelector('.date')).textAlign]")
+        check("clock and date are right aligned", ta == ["right", "right"], ta)
         check("date line is shown", len(js(f"{sr}.querySelector('.date').textContent")) > 5)
 
         # 1b. Styles added by other code (card-mod) survive and come after ours

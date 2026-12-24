@@ -351,8 +351,10 @@ class NavigationCard extends HTMLElement {
           font-weight: var(--navigation-card-clock-weight, 200);
           line-height: var(--navigation-card-clock-line-height, 1.1);
           letter-spacing: var(--navigation-card-clock-letter-spacing, -1.5px);
+          text-align: var(--navigation-card-clock-align, right);
         }
         .date {
+          text-align: var(--navigation-card-clock-align, right);
           font-size: var(--navigation-card-date-size, 15px);
           font-weight: var(--navigation-card-date-weight, 200);
           line-height: 1.3;
