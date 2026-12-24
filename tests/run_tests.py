@@ -98,7 +98,7 @@ def run():
         js(f"{sr}.querySelectorAll('.item')[2].click()")
         page.wait_for_timeout(500)
         active = js(f"[...{sr}.querySelectorAll('.pane')].map(p => p.classList.contains('active') + ':' + p.hidden)")
-        check("switching crossfades to the other row", active == ["false:true", "true:false"], active)
+        check("switching shows the other row", active == ["false:true", "true:false"], active)
         check("the drawer stays open while switching", js(f"{sr}.querySelector('.drawer').classList.contains('open')"))
 
         # 4. Overlay does not change the bar height

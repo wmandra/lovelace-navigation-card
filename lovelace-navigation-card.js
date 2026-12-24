@@ -376,17 +376,19 @@ class NavigationCard extends HTMLElement {
         .dot { position: absolute; top: 4px; right: -6px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot-color, #f59e0b); }
         .dot[hidden] { display: none; }
         .drawer {
-          display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0;
-          transition: grid-template-rows var(--nav-dur) ease, opacity var(--nav-dur) ease;
+          display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr;
+          transition: grid-template-rows var(--nav-dur) ease;
           background: var(--navigation-card-drawer-background, transparent);
         }
         .overlay .drawer { position: absolute; top: 100%; left: 0; right: 0; }
-        .drawer.open { grid-template-rows: 1fr; opacity: 1; }
+        .drawer.open { grid-template-rows: 1fr; }
         .no-anim .drawer, .no-anim .pane { transition: none; }
         .drawer-inner { min-height: 0; min-width: 0; overflow: hidden; }
         .panes { display: grid; grid-template-columns: minmax(0, 1fr); }
-        .pane { grid-area: 1 / 1; min-width: 0; opacity: 0; pointer-events: none; transition: opacity var(--nav-dur) ease; }
-        .pane.active { opacity: 1; pointer-events: auto; }
+        /* No opacity on the drawer or the panes: anything with opacity below 1 becomes a "backdrop root",
+           and buttons inside it cannot blur the page behind them until the animation ends. */
+        .pane { grid-area: 1 / 1; min-width: 0; visibility: hidden; pointer-events: none; }
+        .pane.active { visibility: visible; pointer-events: auto; }
         .pane[hidden] { display: none; }
       </style>
       ${cfg.style ? `<style class="user-style">${String(cfg.style).replace(/<\/style/gi, "")}</style>` : ""}
