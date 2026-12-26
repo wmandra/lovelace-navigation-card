@@ -51,6 +51,7 @@ items:
 | --- | --- | --- |
 | `template` | none | Name under `navigation_templates` in the dashboard (see below). |
 | `mode` | `bar` | `bar` is the navigation bar with drop-downs. `page` shows the cards of the items in the page itself (see below). |
+| `visible` | always | A condition for the whole card, for example `{condition: screen, min_width: 768}` to show the bar only on wider screens. Put it in a template and every view that uses the template follows. A hidden card takes no room. Same conditions as below. |
 | `items` | `[]` | The centered top row. |
 | `left`, `right` | none | Anchors. Leave out to hide. |
 | `animation_duration` | `250` | Milliseconds for the drop-down. Switching between rows is instant: a fade would stop blurred buttons from showing the page behind them. |

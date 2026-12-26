@@ -383,6 +383,28 @@ def run():
         check("template style can style inner parts", ls == "2px", ls)
         check("style comes after the card's own rules", js(f"{sr}.querySelector('.user-style').previousElementSibling.tagName") == "STYLE")
 
+        # 12a. visible: a condition for the whole card
+        reset()
+        vis_items = [{"name": "A", "path": "a"}]
+        disp = lambda: js("document.querySelector('navigation-card').style.display")
+        make({**base, "items": vis_items})
+        check("a card without visible is shown", disp() == "", disp())
+        make({**base, "items": vis_items, "visible": {"condition": "screen", "min_width": 100000}})
+        check("a false screen condition hides the whole card", disp() == "none", disp())
+        make({**base, "items": vis_items, "visible": {"condition": "screen", "min_width": 100}})
+        check("a true condition shows it", disp() == "", disp())
+        make({**base, "items": vis_items, "visible": {"condition": "state", "entity": "sensor.vis_test", "state": "on"}})
+        check("a state condition hides it while it is not met", disp() == "none", disp())
+        js("window.states['sensor.vis_test'] = { state: 'on', attributes: {} }; document.querySelector('navigation-card').hass = makeHass()")
+        check("and shows it when the state changes", disp() == "", disp())
+        make({**base, "mode": "page", "items": [{"name": "P", "second_row": {"type": "stub", "text": "x"}}], "visible": {"condition": "screen", "min_width": 100000}})
+        check("page mode hides too", disp() == "none", disp())
+        js("(t) => { window.dashboard = { navigation_templates: { vis: { visible: { condition: 'screen', max_width: 10 }, items: [{ name: 'A', path: 'a' }] } } }; }", None)
+        make({"type": "custom:navigation-card", "template": "vis"})
+        page.wait_for_timeout(100)
+        check("visible comes from a template", disp() == "none", disp())
+        js("window.dashboard = { navigation_templates: {} }")
+
         # 12. Validation
         for bad, name in [({"type": "x", "items": "no"}, "items must be a list"), ({"type": "x", "items": [{"name": "A", "second_row": {"text": "x"}}]}, "second row needs a type"), ({"type": "x", "animation_duration": -1}, "negative animation time")]:
             err = js("(c) => { try { document.createElement('navigation-card').setConfig(c); return ''; } catch (e) { return e.message; } }", bad)

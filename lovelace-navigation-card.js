@@ -258,7 +258,10 @@ class NavigationCard extends HTMLElement {
     this._path = null;
     this._clockTimer = null;
     this._onLocation = () => this._locationChanged();
-    this._onResize = () => this._update();
+    this._onResize = () => {
+      this._applyVisible();
+      this._update();
+    };
   }
 
   static getConfigElement() {
@@ -297,6 +300,7 @@ class NavigationCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._applyVisible();
     if (this._raw && this._async && !this._config && !this._resolving && !this._error) this._resolve();
     if (this._config && !this._built) this._maybeBuild();
     if (this._built) {
@@ -378,6 +382,14 @@ class NavigationCard extends HTMLElement {
   _maybeBuild() {
     if (!this._config || !this._hass || this._built) return;
     this._build();
+    this._applyVisible();
+  }
+
+  /* `visible`: a condition for the whole card (for example screen width), also from a template. A hidden
+     card takes no room. */
+  _applyVisible() {
+    const shown = !this._config || navCondition(this._config.visible, this._hass);
+    this.style.display = shown ? "" : "none";
   }
 
   /* mode: page. No top row and no drop-down: the cards of each item sit in the page, one under the other. The
