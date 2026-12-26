@@ -50,6 +50,7 @@ items:
 | Option | Default | Description |
 | --- | --- | --- |
 | `template` | none | Name under `navigation_templates` in the dashboard (see below). |
+| `mode` | `bar` | `bar` is the navigation bar with drop-downs. `page` shows the cards of the items in the page itself (see below). |
 | `items` | `[]` | The centered top row. |
 | `left`, `right` | none | Anchors. Leave out to hide. |
 | `animation_duration` | `250` | Milliseconds for the drop-down. Switching between rows is instant: a fade would stop blurred buttons from showing the page behind them. |
@@ -118,8 +119,32 @@ navigation_templates:
 - **Name and icon:** the entry's `name` and `icon`, else the area's own. An area that Home Assistant does not know is only used when its entry gives both a `name` and an `icon`.
 - **What each card gets:** `name`, `icon`, `tap_action: navigate` to its `navigation_path`, and `scroller: {path}`. Anything in the `card` template wins over these, and `scroller` merges (so `width` and `path` both apply).
 - **Active item:** the item is underlined on any of the generated paths; an `active_paths` you write is kept in addition.
-- **Errors:** a missing `container` or `card`, a `type` other than `areas`, `second_row` next to `type: areas`, or no area with a `navigation_path` show a message in the card.
+- **Container:** optional. Left out (or `null`) it is a `vertical-stack`.
+- **Area:** every generated card also gets `area: <id>`, so a card such as the area summary card knows its room.
+- **Errors:** a missing `card`, a `type` other than `areas`, `second_row` next to `type: areas`, or no area with a `navigation_path` show a message in the card.
 - The `area_templates` come from the same dashboard configuration read as `navigation_templates`.
+
+## Page mode (`mode: page`)
+
+For a phone, the rooms are a page, not a bar. With `mode: page` the card draws no top row, anchors or drop-downs: it shows the cards of the items (`type: areas` or a `second_row`) directly in the page.
+
+```yaml
+navigation_templates:
+  mobile:
+    mode: page
+    items:
+      - name: Rooms
+        type: areas
+        card:
+          type: custom:area-summary-card
+          show_background: true
+          height: 120
+```
+
+- Generated cards of a `vertical-stack` container (the default) are each wrapped in a tile that navigates to the area's `navigation_path` when tapped (also with Enter or Space). A tap on something inside the card that has its own action (an element with class `tappable`) does that action instead.
+- Any other container is shown as it is, with no tile wrapping.
+- No title is shown. Items without cards and items that are not `visible` are skipped. `left` and `right` are ignored.
+- `--navigation-card-page-gap` (default `8px`) sets the space between tiles and `--navigation-card-tile-radius` their corner radius.
 
 ## Templates
 

@@ -14,6 +14,7 @@ const NAV_VERSION = "0.1.0";
 
 const NAV_DEFAULTS = {
   template: "",
+  mode: "bar",
   animation_duration: 250,
   overlay: true,
   close_on_navigate: true,
@@ -163,7 +164,9 @@ function navExpandAreas(config, areaTemplates, areas) {
     const label = `Item ${index + 1}`;
     if (item.type !== "areas") throw new Error(`${label}: 'type' can only be 'areas'`);
     if (item.second_row !== undefined) throw new Error(`${label}: 'type: areas' cannot be combined with 'second_row'`);
-    const container = typeof item.container === "string" ? { type: item.container } : item.container;
+    /* Without a container the cards go in a vertical stack. */
+    const rawContainer = item.container === undefined || item.container === null ? "vertical-stack" : item.container;
+    const container = typeof rawContainer === "string" ? { type: rawContainer } : rawContainer;
     if (!navIsObject(container) || typeof container.type !== "string" || !container.type) {
       throw new Error(`${label}: 'container' needs a card type, for example custom:horizontal-scroller-card`);
     }
@@ -183,7 +186,7 @@ function navExpandAreas(config, areaTemplates, areas) {
       if (!registered && !(entry.name && entry.icon)) continue;
       const name = entry.name || (registered && registered.name) || id;
       const icon = entry.icon || (registered && registered.icon);
-      const injected = { name, tap_action: { action: "navigate", navigation_path: path }, scroller: { path } };
+      const injected = { area: id, name, tap_action: { action: "navigate", navigation_path: path }, scroller: { path } };
       if (icon) injected.icon = icon;
       cards.push(navMerge(injected, template));
       paths.push(path);
@@ -191,7 +194,7 @@ function navExpandAreas(config, areaTemplates, areas) {
     if (!cards.length) throw new Error(`${label}: no area in 'area_templates' has a 'navigation_path'`);
     const { type: _t, container: _c, card: _k, ...rest } = item;
     const explicit = item.active_paths === undefined ? [] : navList(item.active_paths);
-    return { ...rest, active_paths: [...new Set([...explicit, ...paths])], second_row: { ...container, cards } };
+    return { ...rest, active_paths: [...new Set([...explicit, ...paths])], second_row: { ...container, cards }, _areaPaths: paths };
   });
   return { ...config, items };
 }
@@ -200,6 +203,7 @@ function navNormalize(config) {
   if (!navIsObject(config)) throw new Error("Invalid configuration");
   const items = config.items === undefined ? [] : config.items;
   if (!Array.isArray(items)) throw new Error("'items' must be a list");
+  if (config.mode !== undefined && config.mode !== null && !["bar", "page"].includes(config.mode)) throw new Error("'mode' must be 'bar' or 'page'");
   const duration = config.animation_duration === undefined ? NAV_DEFAULTS.animation_duration : Number(config.animation_duration);
   if (Number.isNaN(duration) || duration < 0) throw new Error("'animation_duration' must be a number of milliseconds");
   const normalized = items.map((item, index) => {
@@ -220,6 +224,7 @@ function navNormalize(config) {
   return {
     ...config,
     items: normalized,
+    mode: config.mode === "page" ? "page" : "bar",
     animation_duration: duration,
     overlay: config.overlay === undefined ? NAV_DEFAULTS.overlay : !!config.overlay,
     close_on_navigate: config.close_on_navigate === undefined ? NAV_DEFAULTS.close_on_navigate : !!config.close_on_navigate,
@@ -249,6 +254,7 @@ class NavigationCard extends HTMLElement {
     this._openKey = null;
     this._panes = new Map();
     this._anchorCards = [];
+    this._pageCards = [];
     this._path = null;
     this._clockTimer = null;
     this._onLocation = () => this._locationChanged();
@@ -276,6 +282,7 @@ class NavigationCard extends HTMLElement {
     this._built = false;
     this._panes.clear();
     this._anchorCards = [];
+    this._pageCards = [];
     this._openKey = null;
     this._async = !!config.template || navHasAreas(config);
     if (!this._async) {
@@ -298,6 +305,7 @@ class NavigationCard extends HTMLElement {
         if (p.card) p.card.hass = hass;
       });
       this._anchorCards.forEach((c) => (c.hass = hass));
+      this._pageCards.forEach((c) => (c.hass = hass));
     }
   }
 
@@ -313,7 +321,7 @@ class NavigationCard extends HTMLElement {
     window.addEventListener("location-changed", this._onLocation);
     window.addEventListener("popstate", this._onLocation);
     window.addEventListener("resize", this._onResize);
-    if (this._built) this._tickClock();
+    if (this._built && this._config.mode !== "page") this._tickClock();
   }
 
   disconnectedCallback() {
@@ -372,8 +380,65 @@ class NavigationCard extends HTMLElement {
     this._build();
   }
 
+  /* mode: page. No top row and no drop-down: the cards of each item sit in the page, one under the other. The
+     cards of an `areas` item in a vertical stack are laid out here, each one in a box that navigates to its
+     path (a tap on something with its own action does that action instead). */
+  _buildPage() {
+    const cfg = this._config;
+    this._built = true;
+    this._setContent(`
+      <style>
+        :host { display: block; }
+        .page { display: flex; flex-direction: column; gap: var(--navigation-card-page-gap, 8px); }
+        .tile.link { cursor: pointer; border-radius: var(--navigation-card-tile-radius, var(--ha-card-border-radius, 12px)); }
+        .tile.link:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+      </style>
+      <div class="page"></div>`);
+    const page = this.shadowRoot.querySelector(".page");
+    cfg.items.forEach((item) => {
+      if (!navCondition(item.visible, this._hass)) return;
+      const variant = this._pickVariant(item);
+      if (variant < 0) return;
+      const card = item._variants[variant].card;
+      if (item._areaPaths && card.type === "vertical-stack" && Array.isArray(card.cards)) {
+        card.cards.forEach((c, i) => this._addTile(page, c, item._areaPaths[i]));
+      } else {
+        this._addTile(page, card, null);
+      }
+    });
+  }
+
+  _addTile(page, config, path) {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    if (path) {
+      tile.classList.add("link");
+      tile.tabIndex = 0;
+      tile.setAttribute("role", "link");
+      tile.addEventListener("click", (ev) => this._tileTap(ev, path));
+      tile.addEventListener("keydown", (ev) => {
+        if (ev.target === tile && (ev.key === "Enter" || ev.key === " ")) {
+          ev.preventDefault();
+          navNavigate(navAbsolutePath(path));
+        }
+      });
+    }
+    page.appendChild(tile);
+    this._createCard(config).then((card) => {
+      card.hass = this._hass;
+      this._pageCards.push(card);
+      tile.appendChild(card);
+    });
+  }
+
+  _tileTap(ev, path) {
+    if (ev.composedPath().some((el) => el.classList && el.classList.contains("tappable"))) return;
+    navNavigate(navAbsolutePath(path));
+  }
+
   _build() {
     const cfg = this._config;
+    if (cfg.mode === "page") return this._buildPage();
     this._built = true;
     this.style.setProperty("--nav-dur", `${cfg.animation_duration}ms`);
     this._setContent(`
@@ -705,7 +770,7 @@ class NavigationCard extends HTMLElement {
   /* ----- keeping the display current ----- */
 
   _update() {
-    if (!this._built) return;
+    if (!this._built || this._config.mode === "page") return;
     const hass = this._hass;
     const cur = location.pathname;
     for (const side of ["left", "right"]) {
@@ -760,6 +825,7 @@ if (!customElements.get("navigation-card")) customElements.define("navigation-ca
 
 const NAV_LABELS = {
   template: "Template",
+  mode: "Mode",
   animation_duration: "Animation time (ms)",
   overlay: "Drop-down overlays the page",
   close_on_navigate: "Close the drop-down after navigating",
@@ -768,6 +834,7 @@ const NAV_LABELS = {
 
 const NAV_HELPERS = {
   template: "Name under navigation_templates in the dashboard. Settings below override the template.",
+  mode: "Bar is the navigation bar. Page shows the cards of the items in the page itself, with no bar and no drop-downs (for a phone's rooms page).",
   overlay: "Off pushes the content below down instead.",
   close_on_navigate: "The new page shows the row open and slides it closed.",
   drawer_background: "Any CSS background, for example linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)) to keep the row readable over a picture. An item or a second row can set its own in YAML.",
@@ -798,6 +865,7 @@ class NavigationCardEditor extends HTMLElement {
   _schema() {
     return [
       { name: "template", selector: { text: {} } },
+      { name: "mode", selector: { select: { mode: "dropdown", options: [{ value: "bar", label: "Bar with drop-downs" }, { value: "page", label: "Page of cards" }] } } },
       { name: "animation_duration", selector: { number: { min: 0, max: 2000, mode: "box", unit_of_measurement: "ms" } } },
       { name: "overlay", selector: { boolean: {} } },
       { name: "close_on_navigate", selector: { boolean: {} } },

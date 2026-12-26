@@ -303,8 +303,8 @@ def run():
             return js(f"{sr}.querySelector('.status') ? {sr}.querySelector('.status').textContent : ''")
         msg = message({**areas_item, "second_row": {"type": "stub", "text": "X"}})
         check("type: areas with second_row is an error", "second_row" in msg, msg)
-        msg = message({k: v for k, v in areas_item.items() if k != "container"})
-        check("a missing container is an error", "container" in msg, msg)
+        msg = message({**areas_item, "container": 5})
+        check("a container that is not a card type is an error", "container" in msg, msg)
         msg = message({k: v for k, v in areas_item.items() if k != "card"})
         check("a missing card is an error", "'card'" in msg, msg)
         msg = message({**areas_item, "type": "rooms"})
@@ -316,6 +316,61 @@ def run():
         msg = message(areas_item)
         check("a dashboard without area_templates is an error", "area_templates" in msg, msg)
         js("() => { window.areas = {}; }")
+
+        # 11c. Without a container the cards are in a vertical stack, and each card is given its area.
+        js("([t, a]) => { window.dashboard = { navigation_templates: {}, area_templates: t }; window.areas = a; }", [area_templates, ha_areas])
+        reset()
+        js("window.createdCfgs = []")
+        no_container = {k: v for k, v in areas_item.items() if k != "container"}
+        make({**base, "items": [{**no_container, "container": None}]})
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(300)
+        cfg = js("window.createdCfgs[window.createdCfgs.length - 1]")
+        check("no container means a vertical stack", cfg["type"] == "vertical-stack" and len(cfg["cards"]) == 4, cfg)
+        check("every generated card gets its area id", [c["area"] for c in cfg["cards"]] == ["great_room", "kitchen", "annex", "theater"], [c.get("area") for c in cfg["cards"]])
+
+        # 11d. mode: page shows the cards in the page, no bar and no drop-down.
+        page_tpl = {"type": "custom:navigation-card", "mode": "page", "left": None, "right": None,
+                    "items": [{"name": "Rooms", "type": "areas", "container": None, "card": {"type": "stub", "text": "TILE", "h": 80}}]}
+        reset("/dash/rooms")
+        js("window.createdCfgs = []")
+        make(page_tpl)
+        page.wait_for_timeout(100)
+        check("page mode draws no bar, items or drop-down", js(f"{sr}.querySelectorAll('.item, .drawer, .left, .right').length") == 0)
+        check("page mode shows one tile per area", js(f"{sr}.querySelectorAll('.tile').length") == 4)
+        check("each tile holds its card", js(f"[...{sr}.querySelectorAll('.tile')].every(t => t.children.length === 1)"))
+        check("the tiles are linked", js(f"{sr}.querySelectorAll('.tile.link').length") == 4)
+        check("the cards are created straight away, not on opening", len(js("window.createdCfgs")) == 4, js("window.createdCfgs.length"))
+        js(f"{sr}.querySelectorAll('.tile')[1].click()")
+        check("a tap on a tile navigates to its path", js("location.pathname") == "/dash/kitchen", js("location.pathname"))
+        reset("/dash/rooms")
+        js(f"(() => {{ const t = {sr}.querySelectorAll('.tile')[0]; const s = document.createElement('span'); s.className = 'tappable'; t.firstElementChild.appendChild(s); s.click(); }})()")
+        check("a tap on something with its own action does not navigate", js("location.pathname") == "/dash/rooms", js("location.pathname"))
+        js(f"{sr}.querySelectorAll('.tile')[3].dispatchEvent(new KeyboardEvent('keydown', {{ key: 'Enter' }}))")
+        check("Enter on a tile navigates", js("location.pathname") == "/dash/theater", js("location.pathname"))
+        reset("/dash/rooms")
+        js(f"{sr}.querySelectorAll('.tile')[0].dispatchEvent(new KeyboardEvent('keydown', {{ key: ' ' }}))")
+        check("space on a tile navigates", js("location.pathname") == "/dash/great-room", js("location.pathname"))
+        # Another container is created with its cards and is not wrapped.
+        reset("/dash/rooms")
+        js("window.createdCfgs = []")
+        make({**page_tpl, "items": [{**page_tpl["items"][0], "container": {"type": "stub", "text": "GRID"}}]})
+        page.wait_for_timeout(100)
+        check("another container is one card with the tiles as its cards", js(f"{sr}.querySelectorAll('.tile').length") == 1 and js(f"{sr}.querySelectorAll('.tile.link').length") == 0 and len(js("window.createdCfgs[0]")["cards"]) == 4)
+        # Items without cards are skipped, and a plain second row is shown in place.
+        reset("/dash/rooms")
+        make({**page_tpl, "items": [{"name": "Cameras", "path": "cameras"}, {"name": "More", "second_row": {"type": "stub", "text": "PLAIN"}}, {**page_tpl["items"][0], "visible": {"condition": "state", "entity": "sensor.never", "state": "on"}}]})
+        page.wait_for_timeout(100)
+        check("an item without cards is skipped, a second row is shown, a hidden item is not", js(f"[...{sr}.querySelectorAll('.tile')].map(t => t.textContent)") == ["PLAIN"], js(f"[...{sr}.querySelectorAll('.tile')].map(t => t.textContent)"))
+        err = js("(c) => { try { document.createElement('navigation-card').setConfig(c); return ''; } catch (e) { return e.message; } }", {**base, "mode": "grid"})
+        check("an invalid mode is an error", "mode" in err, err)
+        # From a template, with the card's mode override.
+        reset("/dash/rooms")
+        js("(i) => { window.dashboard.navigation_templates = { mobile: { mode: 'page', left: null, right: null, items: [i] } }; }", page_tpl["items"][0])
+        make({"type": "custom:navigation-card", "template": "mobile"})
+        page.wait_for_timeout(100)
+        check("a template with mode: page builds the page", js(f"{sr}.querySelectorAll('.tile.link').length") == 4 and js(f"{sr}.querySelectorAll('.item').length") == 0)
+        js("window.dashboard.navigation_templates = {}")
 
         # 11b. A style option (from a template) is applied inside the card
         reset()
@@ -355,8 +410,8 @@ def run():
         # 13. Editor shows defaults and writes a clean config
         js("""() => { const e = document.createElement('navigation-card-editor'); e.setConfig({type: 'custom:navigation-card', items: [{name: 'A'}]}); document.body.appendChild(e); window.__ed = e; window.__out = null; e.addEventListener('config-changed', ev => window.__out = ev.detail.config); }""")
         data = js("window.__ed._form.data")
-        check("editor form shows defaults", data == {"template": "", "animation_duration": 250, "overlay": True, "close_on_navigate": True, "drawer_background": ""}, data)
-        js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {template: '', animation_duration: 250, overlay: false, close_on_navigate: true, drawer_background: ''}}}))")
+        check("editor form shows defaults", data == {"template": "", "mode": "bar", "animation_duration": 250, "overlay": True, "close_on_navigate": True, "drawer_background": ""}, data)
+        js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {template: '', mode: 'bar', animation_duration: 250, overlay: false, close_on_navigate: true, drawer_background: ''}}}))")
         out = js("window.__out")
         check("editor stores only changed options", out == {"type": "custom:navigation-card", "items": [{"name": "A"}], "overlay": False}, out)
 
