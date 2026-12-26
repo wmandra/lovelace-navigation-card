@@ -172,7 +172,33 @@ Objects merge, lists are replaced. Templates are dashboard-level only. The card 
 
 ## Styling
 
-CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-anchor-gap`, `--navigation-card-item-gap`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-clock-align` (`right` by default; `left` or `center`), `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
+CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-selected-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-anchor-gap`, `--navigation-card-item-gap`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-clock-align` (`right` by default; `left` or `center`), `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
+
+
+### The line under an item
+
+An item shows a 2px line under it in one of two colours:
+
+- **Active** (`--navigation-card-active-color`, default `var(--primary-color)`): the current page belongs to the item ("you are here"): its `path` or one of its `active_paths` matches the address, or a room page for `type: areas`.
+- **Selected** (`--navigation-card-selected-color`, default `var(--accent-color)`): the item's drop-down is open.
+
+An item can be both, for example when you open More while on one of its pages. Then the active colour wins. Open or active items are shown at full brightness, the others at `--navigation-card-item-opacity`.
+
+### Buttons in a drop-down row
+
+When a second row (or the card made by `type: areas`) is a `custom:horizontal-scroller-card` that has no `item_style` or `active_item_style` of its own, the card gives it a look made from theme variables. Each setting is its own `--navigation-card-button-*` variable first, then the theme's `ha-card` variable, so by default the buttons look like any other card:
+
+| Variable | Falls back to |
+|---|---|
+| `--navigation-card-button-background` | `--ha-card-background`, then `--card-background-color` |
+| `--navigation-card-button-active-background` | the button background (the button of the page you are on) |
+| `--navigation-card-button-backdrop-filter` | `--ha-card-backdrop-filter`, else none |
+| `--navigation-card-button-border` | the whole border: `--ha-card-border-width` and `--ha-card-border-color` |
+| `--navigation-card-button-radius` | `--ha-card-border-radius`, else 12px |
+| `--navigation-card-button-box-shadow` | `--ha-card-box-shadow`, else none |
+| `--navigation-card-button-height` | 90px |
+
+The button card inside is made clear, so only the wrapper paints the glass. Set `item_style` or `active_item_style` on the scroller to replace the default completely.
 
 ## Notes
 

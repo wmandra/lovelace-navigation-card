@@ -52,6 +52,35 @@ function navSaveState() {
 
 /* ---------- helpers ---------- */
 
+/* The look of the buttons in a drawer that is a horizontal scroller, from theme variables. Each one is a
+ * --navigation-card-button-* variable first, then the theme's ha-card variable, so by default the buttons
+ * look like any other card. The button card inside is made clear so that only this wrapper paints. */
+const NAV_BUTTON_STYLE = [
+  "height: var(--navigation-card-button-height, 90px);",
+  "box-sizing: border-box;",
+  "overflow: hidden;",
+  "border-radius: var(--navigation-card-button-radius, var(--ha-card-border-radius, 12px));",
+  "background: var(--navigation-card-button-background, var(--ha-card-background, var(--card-background-color, #1c1c1c)));",
+  "-webkit-backdrop-filter: var(--navigation-card-button-backdrop-filter, var(--ha-card-backdrop-filter, none));",
+  "backdrop-filter: var(--navigation-card-button-backdrop-filter, var(--ha-card-backdrop-filter, none));",
+  "border: var(--navigation-card-button-border, var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, transparent)));",
+  "box-shadow: var(--navigation-card-button-box-shadow, var(--ha-card-box-shadow, none));",
+  "--ha-card-background: transparent;",
+  "--ha-card-backdrop-filter: none;",
+  "--ha-card-box-shadow: none;",
+  "--ha-card-border-width: 0px;",
+].join("\n");
+const NAV_BUTTON_ACTIVE_STYLE = "background: var(--navigation-card-button-active-background, var(--navigation-card-button-background, var(--ha-card-background, var(--card-background-color, #1c1c1c))));";
+
+/* A scroller card in a drawer gets the theme's button look unless the configuration sets its own item_style / active_item_style. */
+function navDrawerCard(card) {
+  if (!navIsObject(card) || card.type !== "custom:horizontal-scroller-card") return card;
+  const out = { ...card };
+  if (out.item_style === undefined) out.item_style = NAV_BUTTON_STYLE;
+  if (out.active_item_style === undefined) out.active_item_style = NAV_BUTTON_ACTIVE_STYLE;
+  return out;
+}
+
 function navDashboardSegment() {
   return location.pathname.split("/").filter(Boolean)[0] || "";
 }
@@ -508,11 +537,12 @@ class NavigationCard extends HTMLElement {
           opacity: var(--navigation-card-item-opacity, 0.75); -webkit-tap-highlight-color: transparent;
         }
         .item[hidden] { display: none; }
-        .item.active { opacity: 1; }
-        .item.active::after {
+        .item.active, .item.selected { opacity: 1; }
+        .item.active::after, .item.selected::after {
           content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 2px; border-radius: 1px;
-          background: var(--navigation-card-active-color, var(--primary-color));
+          background: var(--navigation-card-selected-color, var(--accent-color, var(--primary-color)));
         }
+        .item.active::after { background: var(--navigation-card-active-color, var(--primary-color)); }
         .dot { position: absolute; top: 4px; right: -6px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot-color, #f59e0b); }
         .dot[hidden] { display: none; }
         .drawer {
@@ -670,7 +700,7 @@ class NavigationCard extends HTMLElement {
     pane = { key, el, card: null };
     this._panes.set(key, pane);
     this._panesEl.appendChild(el);
-    this._createCard(this._config.items[index]._variants[variant].card).then((card) => {
+    this._createCard(navDrawerCard(this._config.items[index]._variants[variant].card)).then((card) => {
       card.hass = this._hass;
       pane.card = card;
       el.appendChild(card);
@@ -799,8 +829,8 @@ class NavigationCard extends HTMLElement {
     this._itemEls.forEach(({ btn, dot, item }, index) => {
       btn.hidden = !navCondition(item.visible, hass);
       const patterns = [...(item.active_paths ? navList(item.active_paths) : []), ...(item.path ? [item.path] : [])];
-      const active = this._openKey === index || patterns.some((p) => navMatches(p, cur));
-      btn.classList.toggle("active", active);
+      btn.classList.toggle("active", patterns.some((p) => navMatches(p, cur)));
+      btn.classList.toggle("selected", this._openKey === index);
       dot.hidden = !(item.indicator && navCondition(item.indicator.conditions, hass));
     });
     this._renderClock();
