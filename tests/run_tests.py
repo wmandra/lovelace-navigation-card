@@ -527,6 +527,21 @@ def run():
         page.wait_for_timeout(350)
         check("with none set the drawer stays transparent", drawer_bg() == "")
 
+        # 12c. A theme variable can hold the background: drawer_background: var(--some-theme-variable).
+        reset()
+        js("() => document.body.style.setProperty('--navigation-card-drawer-background-dark', 'radial-gradient(ellipse 55% 100% at 50% 0%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0) 100%)')")
+        make({"items": [{"name": "A", "second_row": {"type": "stub", "text": "A"}}], "drawer_background": "var(--navigation-card-drawer-background-dark)"})
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(350)
+        bgi = js(f"getComputedStyle({sr}.querySelector('.drawer')).backgroundImage")
+        check("drawer_background can be a var() from the theme", "radial-gradient" in bgi, bgi)
+        make({"items": [{"name": "A", "second_row": {"type": "stub", "text": "A"}}]})
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(350)
+        bgi = js(f"getComputedStyle({sr}.querySelector('.drawer')).backgroundImage")
+        check("a view without it stays transparent when the theme defines the variable", bgi == "none", bgi)
+        js("() => document.body.style.removeProperty('--navigation-card-drawer-background-dark')")
+
         # 13. Editor shows defaults and writes a clean config
         js("""() => { const e = document.createElement('navigation-card-editor'); e.setConfig({type: 'custom:navigation-card', items: [{name: 'A'}]}); document.body.appendChild(e); window.__ed = e; window.__out = null; e.addEventListener('config-changed', ev => window.__out = ev.detail.config); }""")
         data = js("window.__ed._form.data")
