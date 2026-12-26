@@ -9,6 +9,8 @@
 <div id="host"></div>
 <script>
   window.created = [];
+  window.createdCfgs = [];
+  window.areas = {};
   window.loadCardHelpers = async () => ({
     createCardElement: (cfg) => {
       const d = document.createElement("div");
@@ -18,6 +20,7 @@
       if (cfg.w) d.style.width = cfg.w + "px";
       d.dataset.text = cfg.text || "";
       window.created.push(cfg.text || cfg.type);
+      window.createdCfgs.push(cfg);
       return d;
     },
   });
@@ -28,6 +31,7 @@
   window.makeHass = () => ({
     language: "en",
     states: window.states,
+    areas: window.areas,
     callWS: async () => window.dashboard,
   });
   window.makeNav = async (config, wait = 150) => {

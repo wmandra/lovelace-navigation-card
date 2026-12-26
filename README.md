@@ -68,6 +68,7 @@ items:
 | `active_paths` | More paths that mark the item active (underline). Same rules as `path`. |
 | `drawer_background` | Background for this item's drop-down (see the card option). |
 | `second_row` | A card config, or a list of `{card, paths, drawer_background}` entries; the first whose `paths` match the current page is used, one without `paths` is the fallback. Created on first open. |
+| `type` | `areas`: the second row is built from the dashboard's `area_templates` (see below). Cannot be combined with `second_row`. |
 | `visible` | Condition (or list, all must hold). |
 | `indicator` | `conditions` and `color`: a small dot on the item while the condition holds. |
 
@@ -85,6 +86,40 @@ items:
 ### Conditions
 
 `state` (`entity`, `state`, `state_not`), `numeric_state` (`above`, `below`), `screen` (`min_width`, `max_width`, `media_query`), and `and`, `or`, `not` with `conditions`.
+
+## Rooms from `area_templates` (`type: areas`)
+
+The rooms are defined once, in the dashboard's top-level `area_templates` key (shared with the area summary card, which owns its schema; keys of other cards are prefixed with the card's name, so this card reads `navigation_path`, and `name` and `icon` when an entry gives them). An item with `type: areas` builds its second row from it:
+
+```yaml
+area_templates:
+  great_room:
+    navigation_path: great-room
+  kitchen:
+    navigation_path: kitchen
+    icon: mdi:silverware-fork-knife   # optional, else the area's own icon
+
+navigation_templates:
+  house:
+    items:
+      - name: Rooms
+        type: areas
+        container:                     # the second-row card; a plain string is just its type
+          type: custom:horizontal-scroller-card
+          track_url: true
+        card:                          # one template, applied to every area
+          type: button
+          show_state: false
+          scroller:
+            width: 180
+```
+
+- **Which areas:** every entry with a non-empty `navigation_path`, in the order of the entries. Leave the path out (or `""`) to leave an area out of the row. Entries are keyed by Home Assistant area id.
+- **Name and icon:** the entry's `name` and `icon`, else the area's own. An area that Home Assistant does not know is only used when its entry gives both a `name` and an `icon`.
+- **What each card gets:** `name`, `icon`, `tap_action: navigate` to its `navigation_path`, and `scroller: {path}`. Anything in the `card` template wins over these, and `scroller` merges (so `width` and `path` both apply).
+- **Active item:** the item is underlined on any of the generated paths; an `active_paths` you write is kept in addition.
+- **Errors:** a missing `container` or `card`, a `type` other than `areas`, `second_row` next to `type: areas`, or no area with a `navigation_path` show a message in the card.
+- The `area_templates` come from the same dashboard configuration read as `navigation_templates`.
 
 ## Templates
 

@@ -149,6 +149,53 @@ function navDashboardConfig(hass) {
   return promise;
 }
 
+/* Items with a `type` (only `areas` exists) need the dashboard configuration. */
+function navHasAreas(config) {
+  return navIsObject(config) && Array.isArray(config.items) && config.items.some((item) => navIsObject(item) && item.type !== undefined);
+}
+
+/* An item with `type: areas` becomes a normal item whose second row is built from the dashboard's `area_templates`:
+ * one card per area that has a `navigation_path`, in the order of the entries, from the item's `card` template. */
+function navExpandAreas(config, areaTemplates, areas) {
+  if (!navHasAreas(config)) return config;
+  const items = config.items.map((item, index) => {
+    if (!navIsObject(item) || item.type === undefined) return item;
+    const label = `Item ${index + 1}`;
+    if (item.type !== "areas") throw new Error(`${label}: 'type' can only be 'areas'`);
+    if (item.second_row !== undefined) throw new Error(`${label}: 'type: areas' cannot be combined with 'second_row'`);
+    const container = typeof item.container === "string" ? { type: item.container } : item.container;
+    if (!navIsObject(container) || typeof container.type !== "string" || !container.type) {
+      throw new Error(`${label}: 'container' needs a card type, for example custom:horizontal-scroller-card`);
+    }
+    const template = item.card;
+    if (!navIsObject(template) || typeof template.type !== "string" || !template.type) {
+      throw new Error(`${label}: 'card' needs a card configuration with a 'type'`);
+    }
+    const entries = navIsObject(areaTemplates) ? areaTemplates : {};
+    const cards = [];
+    const paths = [];
+    for (const [id, entry] of Object.entries(entries)) {
+      if (!navIsObject(entry)) continue;
+      const path = entry.navigation_path;
+      if (typeof path !== "string" || !path.trim()) continue;
+      const registered = areas && areas[id];
+      /* An area that Home Assistant does not know needs its name and icon from the entry. */
+      if (!registered && !(entry.name && entry.icon)) continue;
+      const name = entry.name || (registered && registered.name) || id;
+      const icon = entry.icon || (registered && registered.icon);
+      const injected = { name, tap_action: { action: "navigate", navigation_path: path }, scroller: { path } };
+      if (icon) injected.icon = icon;
+      cards.push(navMerge(injected, template));
+      paths.push(path);
+    }
+    if (!cards.length) throw new Error(`${label}: no area in 'area_templates' has a 'navigation_path'`);
+    const { type: _t, container: _c, card: _k, ...rest } = item;
+    const explicit = item.active_paths === undefined ? [] : navList(item.active_paths);
+    return { ...rest, active_paths: [...new Set([...explicit, ...paths])], second_row: { ...container, cards } };
+  });
+  return { ...config, items };
+}
+
 function navNormalize(config) {
   if (!navIsObject(config)) throw new Error("Invalid configuration");
   const items = config.items === undefined ? [] : config.items;
@@ -230,7 +277,8 @@ class NavigationCard extends HTMLElement {
     this._panes.clear();
     this._anchorCards = [];
     this._openKey = null;
-    if (!config.template) {
+    this._async = !!config.template || navHasAreas(config);
+    if (!this._async) {
       this._config = navNormalize(config);
       this._maybeBuild();
     } else if (this._hass) {
@@ -242,7 +290,7 @@ class NavigationCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (this._raw && this._raw.template && !this._config && !this._resolving && !this._error) this._resolve();
+    if (this._raw && this._async && !this._config && !this._resolving && !this._error) this._resolve();
     if (this._config && !this._built) this._maybeBuild();
     if (this._built) {
       this._update();
@@ -282,11 +330,16 @@ class NavigationCard extends HTMLElement {
     const name = this._raw.template;
     try {
       const dashboard = await navDashboardConfig(this._hass);
-      const templates = (dashboard && dashboard.navigation_templates) || {};
-      const template = templates[name];
-      if (!template) throw new Error(`Template '${name}' not found under 'navigation_templates' in this dashboard`);
-      const { template: _unused, ...overrides } = this._raw;
-      this._config = navNormalize(navMerge(template, overrides));
+      let merged = this._raw;
+      if (name) {
+        const templates = (dashboard && dashboard.navigation_templates) || {};
+        const template = templates[name];
+        if (!template) throw new Error(`Template '${name}' not found under 'navigation_templates' in this dashboard`);
+        const { template: _unused, ...overrides } = this._raw;
+        merged = navMerge(template, overrides);
+      }
+      merged = navExpandAreas(merged, dashboard && dashboard.area_templates, this._hass.areas);
+      this._config = navNormalize(merged);
       this._error = null;
     } catch (err) {
       this._error = err && err.message ? err.message : String(err);

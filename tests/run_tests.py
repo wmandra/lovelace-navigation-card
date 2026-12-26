@@ -47,7 +47,7 @@ def run():
             js("([c, w]) => window.makeNav(c, w)", [config, wait])
 
         def reset(path="/dash/welcome"):
-            js("(p) => { history.replaceState({}, '', p); const s = customElements.get('navigation-card').state; s.openKey = null; s.pending = null; s.path = null; sessionStorage.clear(); window.created = []; }", path)
+            js("(p) => { history.replaceState({}, '', p); const s = customElements.get('navigation-card').state; s.openKey = null; s.pending = null; s.path = null; sessionStorage.clear(); window.created = []; customElements.get('navigation-card').clearTemplateCache(); }", path)
 
         sr = "document.querySelector('navigation-card').shadowRoot"
         rows = {"type": "stub", "text": "ROOMS"}
@@ -218,6 +218,104 @@ def run():
         make({"type": "custom:navigation-card", "template": "nope"})
         msg = js(f"{sr}.querySelector('.status').textContent")
         check("a missing template shows a clear message", "nope" in msg, msg)
+
+        # 11a. An item with type: areas builds its second row from the dashboard's area_templates.
+        import json as _json
+        area_templates = {
+            "great_room": {"navigation_path": "great-room", "sensors": [{"entity": "x"}]},
+            "kitchen": {"navigation_path": "kitchen", "icon": "mdi:silverware-fork-knife"},
+            "living_room": {"vertical_align": "name"},
+            "front_porch": {"navigation_path": ""},
+            "ghost": {"navigation_path": "ghost"},
+            "annex": {"navigation_path": "annex", "name": "Annex", "icon": "mdi:home-plus"},
+            "broken": "not a mapping",
+            "theater": {"navigation_path": "theater"},
+        }
+        ha_areas = {
+            "great_room": {"area_id": "great_room", "name": "Great Room", "icon": "mdi:sofa"},
+            "kitchen": {"area_id": "kitchen", "name": "Kitchen", "icon": "mdi:table-furniture"},
+            "living_room": {"area_id": "living_room", "name": "Living Room", "icon": "mdi:television"},
+            "front_porch": {"area_id": "front_porch", "name": "Front Porch"},
+            "theater": {"area_id": "theater", "name": "Theater"},
+        }
+        js("([t, a]) => { window.dashboard = { navigation_templates: {}, area_templates: t }; window.areas = a; }", [area_templates, ha_areas])
+        areas_item = {
+            "name": "Rooms",
+            "type": "areas",
+            "container": {"type": "stub", "text": "SCROLLER", "track_url": True},
+            "card": {"type": "button", "show_state": False, "scroller": {"width": 180}},
+        }
+        reset()
+        js("window.createdCfgs = []")
+        make({**base, "items": [areas_item, {"name": "Cameras", "path": "cameras"}]})
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(300)
+        cfg = js("window.createdCfgs[window.createdCfgs.length - 1]")
+        cards = cfg["cards"]
+        check("the container is created with its own options", cfg["type"] == "stub" and cfg["track_url"] is True, cfg)
+        check("one card per area with a navigation_path, in the entries' order", [c["name"] for c in cards] == ["Great Room", "Kitchen", "Annex", "Theater"], [c["name"] for c in cards])
+        check("an area that Home Assistant does not know and the entry does not describe is skipped", "ghost" not in [c["scroller"]["path"] for c in cards])
+        check("an empty navigation_path, a missing one and a non-mapping entry are skipped", len(cards) == 4)
+        check("an area unknown to Home Assistant uses the entry's name and icon", cards[2]["name"] == "Annex" and cards[2]["icon"] == "mdi:home-plus", cards[2])
+        check("the area's own icon is used", cards[0]["icon"] == "mdi:sofa", cards[0])
+        check("an icon in the entry wins over the area's", cards[1]["icon"] == "mdi:silverware-fork-knife", cards[1])
+        check("an area without an icon gets none", "icon" not in cards[3], cards[3])
+        check("each card navigates to its navigation_path", cards[0]["tap_action"] == {"action": "navigate", "navigation_path": "great-room"}, cards[0]["tap_action"])
+        check("the scroller path is the navigation_path and the template's scroller keys stay", cards[0]["scroller"] == {"path": "great-room", "width": 180}, cards[0]["scroller"])
+        check("the card template is applied to every area", all(c["type"] == "button" and c["show_state"] is False for c in cards))
+        js("(p) => history.replaceState({}, '', p)", "/dash/theater")
+        js("window.dispatchEvent(new CustomEvent('location-changed'))")
+        page.wait_for_timeout(100)
+        check("Rooms is active on a generated path", js(f"{sr}.querySelectorAll('.item')[0].classList.contains('active')"))
+        js("(p) => history.replaceState({}, '', p)", "/dash/cameras")
+        js("window.dispatchEvent(new CustomEvent('location-changed'))")
+        page.wait_for_timeout(100)
+        check("Rooms is not active elsewhere", not js(f"{sr}.querySelectorAll('.item')[0].classList.contains('active')"))
+
+        # The card template can override what the card fills in; a string container is a card type.
+        reset()
+        js("window.createdCfgs = []")
+        item = {**areas_item, "container": "stub", "card": {"type": "button", "icon": "mdi:circle", "tap_action": {"action": "none"}}, "active_paths": ["extra"]}
+        make({**base, "items": [item]})
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(300)
+        cfg = js("window.createdCfgs[window.createdCfgs.length - 1]")
+        check("a string container is the card type", cfg["type"] == "stub" and len(cfg["cards"]) == 4, cfg)
+        check("the card template wins over what the card fills in", all(c["icon"] == "mdi:circle" and c["tap_action"] == {"action": "none", "navigation_path": c["scroller"]["path"]} for c in cfg["cards"]), cfg["cards"][0])
+        js("(p) => history.replaceState({}, '', p)", "/dash/extra")
+        js("window.dispatchEvent(new CustomEvent('location-changed'))")
+        page.wait_for_timeout(100)
+        check("an explicit active_paths is kept next to the generated ones", js(f"{sr}.querySelectorAll('.item')[0].classList.contains('active')"))
+
+        # It also works from a dashboard template.
+        reset()
+        js("(i) => { window.dashboard.navigation_templates = { house: { items: [i] } }; }", areas_item)
+        make({"type": "custom:navigation-card", "template": "house"})
+        labels = js(f"[...{sr}.querySelectorAll('.item')].map(e => e.textContent)")
+        js(f"{sr}.querySelectorAll('.item')[0].click()")
+        page.wait_for_timeout(300)
+        check("a template item with type: areas is expanded", labels == ["Rooms"] and len(js("window.createdCfgs[window.createdCfgs.length - 1]")["cards"]) == 4, labels)
+
+        # Errors.
+        def message(item):
+            reset()
+            make({**base, "items": [item]})
+            return js(f"{sr}.querySelector('.status') ? {sr}.querySelector('.status').textContent : ''")
+        msg = message({**areas_item, "second_row": {"type": "stub", "text": "X"}})
+        check("type: areas with second_row is an error", "second_row" in msg, msg)
+        msg = message({k: v for k, v in areas_item.items() if k != "container"})
+        check("a missing container is an error", "container" in msg, msg)
+        msg = message({k: v for k, v in areas_item.items() if k != "card"})
+        check("a missing card is an error", "'card'" in msg, msg)
+        msg = message({**areas_item, "type": "rooms"})
+        check("another item type is an error", "'areas'" in msg, msg)
+        js("() => { window.dashboard.area_templates = { kitchen: { sensors: [] } }; }")
+        msg = message(areas_item)
+        check("no area with a navigation_path is an error", "navigation_path" in msg, msg)
+        js("() => { delete window.dashboard.area_templates; }")
+        msg = message(areas_item)
+        check("a dashboard without area_templates is an error", "area_templates" in msg, msg)
+        js("() => { window.areas = {}; }")
 
         # 11b. A style option (from a template) is applied inside the card
         reset()
