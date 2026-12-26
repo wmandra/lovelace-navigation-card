@@ -119,7 +119,7 @@ navigation_templates:
 
 - **Which areas:** every entry with a non-empty `navigation_path`, in the order of the entries. Leave the path out (or `""`) to leave an area out of the row. Entries are keyed by Home Assistant area id.
 - **Name and icon:** the entry's `name` and `icon`, else the area's own. An area that Home Assistant does not know is only used when its entry gives both a `name` and an `icon`.
-- **What each card gets:** `name`, `icon`, `tap_action: navigate` to its `navigation_path`, and `scroller: {path}`. Anything in the `card` template wins over these, and `scroller` merges (so `width` and `path` both apply).
+- **What each card gets:** `name`, `icon`, `tap_action: navigate` to its `navigation_path`, and `scroller: {path}`. In `mode: page` the tile itself navigates, so the area card is created without the navigate action (its name is not a second tap target, and `haptic` covers the whole tile). Anything in the `card` template wins over these, and `scroller` merges (so `width` and `path` both apply).
 - **Active item:** the item is underlined on any of the generated paths; an `active_paths` you write is kept in addition.
 - **Container:** optional. Left out (or `null`) it is a `vertical-stack`.
 - **Area:** every generated card also gets `area: <id>`, so a card such as the area summary card knows its room.

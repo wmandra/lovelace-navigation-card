@@ -459,6 +459,13 @@ class NavigationCard extends HTMLElement {
   }
 
   _addTile(page, config, path) {
+    /* The tile itself navigates (and gives the haptic tick), so the navigate action added to the area card would
+       only make its name a separate tap target. A tap_action the template sets for itself is kept. */
+    const ta = config.tap_action;
+    if (path && ta && ta.action === "navigate" && ta.navigation_path === path) {
+      const { tap_action: _t, ...rest } = config;
+      config = rest;
+    }
     const tile = document.createElement("div");
     tile.className = "tile";
     if (path) {
