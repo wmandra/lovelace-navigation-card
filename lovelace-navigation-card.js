@@ -73,9 +73,16 @@ function navAbsolutePath(path) {
   return `/${navDashboardSegment()}/${path}`;
 }
 
-function navNavigate(path) {
-  history.pushState(null, "", path);
-  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+/* Navigation goes through Home Assistant's own navigate action (the one every card's tap_action uses), so the
+   history, the dialogs and the unsaved-changes prompt behave exactly as for any other tap. */
+function navNavigate(path, from) {
+  (from || window).dispatchEvent(
+    new CustomEvent("hass-action", {
+      bubbles: true,
+      composed: true,
+      detail: { config: { tap_action: { action: "navigate", navigation_path: path } }, action: "tap" },
+    })
+  );
 }
 
 function navIsObject(v) {
@@ -431,7 +438,7 @@ class NavigationCard extends HTMLElement {
       tile.addEventListener("keydown", (ev) => {
         if (ev.target === tile && (ev.key === "Enter" || ev.key === " ")) {
           ev.preventDefault();
-          navNavigate(navAbsolutePath(path));
+          navNavigate(navAbsolutePath(path), tile);
         }
       });
     }
@@ -445,7 +452,7 @@ class NavigationCard extends HTMLElement {
 
   _tileTap(ev, path) {
     if (ev.composedPath().some((el) => el.classList && el.classList.contains("tappable"))) return;
-    navNavigate(navAbsolutePath(path));
+    navNavigate(navAbsolutePath(path), ev.currentTarget);
   }
 
   _build() {
@@ -760,7 +767,7 @@ class NavigationCard extends HTMLElement {
     if (!target) return;
     const abs = navAbsolutePath(target);
     if (abs === location.pathname) this._close();
-    else navNavigate(abs);
+    else navNavigate(abs, this);
   }
 
   _locationChanged() {

@@ -26,6 +26,17 @@
   });
   customElements.define("ha-form", class extends HTMLElement {});
   customElements.define("ha-icon", class extends HTMLElement {});
+  /* Stand-in for Home Assistant's handling of a navigate tap action. */
+  window.actions = [];
+  window.addEventListener("hass-action", (ev) => {
+    const d = ev.detail || {};
+    window.actions.push(d);
+    const ta = d.config && d.config.tap_action;
+    if (ta && ta.action === "navigate") {
+      history.pushState(null, "", ta.navigation_path);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    }
+  });
   window.dashboard = { navigation_templates: {} };
   window.states = {};
   window.makeHass = () => ({

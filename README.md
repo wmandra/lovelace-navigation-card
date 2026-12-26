@@ -142,6 +142,7 @@ navigation_templates:
           height: 120
 ```
 
+- Taps go through Home Assistant's own `navigate` action (the same as any card's `tap_action`), so the browser history behaves as it does for every other tap.
 - Generated cards of a `vertical-stack` container (the default) are each wrapped in a tile that navigates to the area's `navigation_path` when tapped (also with Enter or Space). A tap on something inside the card that has its own action (an element with class `tappable`) does that action instead.
 - Any other container is shown as it is, with no tile wrapping.
 - No title is shown. Items without cards and items that are not `visible` are skipped. `left` and `right` are ignored.

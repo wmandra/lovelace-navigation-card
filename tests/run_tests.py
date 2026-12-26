@@ -342,6 +342,8 @@ def run():
         check("the tiles are linked", js(f"{sr}.querySelectorAll('.tile.link').length") == 4)
         check("the cards are created straight away, not on opening", len(js("window.createdCfgs")) == 4, js("window.createdCfgs.length"))
         js(f"{sr}.querySelectorAll('.tile')[1].click()")
+        acts = js("window.actions.filter(a => a.config && a.config.tap_action && a.config.tap_action.action === 'navigate').map(a => a.config.tap_action.navigation_path)")
+        check("a tile tap goes through Home Assistant's navigate action", "/dash/kitchen" in acts, acts)
         check("a tap on a tile navigates to its path", js("location.pathname") == "/dash/kitchen", js("location.pathname"))
         reset("/dash/rooms")
         js(f"(() => {{ const t = {sr}.querySelectorAll('.tile')[0]; const s = document.createElement('span'); s.className = 'tappable'; t.firstElementChild.appendChild(s); s.click(); }})()")
