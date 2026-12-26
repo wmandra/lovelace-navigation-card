@@ -18,6 +18,7 @@ const NAV_DEFAULTS = {
   animation_duration: 250,
   overlay: true,
   close_on_navigate: true,
+  haptic: false,
   drawer_background: "",
 };
 
@@ -264,6 +265,7 @@ function navNormalize(config) {
     animation_duration: duration,
     overlay: config.overlay === undefined ? NAV_DEFAULTS.overlay : !!config.overlay,
     close_on_navigate: config.close_on_navigate === undefined ? NAV_DEFAULTS.close_on_navigate : !!config.close_on_navigate,
+    haptic: config.haptic === undefined ? NAV_DEFAULTS.haptic : !!config.haptic,
   };
 }
 
@@ -479,8 +481,15 @@ class NavigationCard extends HTMLElement {
     });
   }
 
+  /* With `haptic: true`, a tap the card handles itself gives the phone a light tick: Home Assistant's "haptic" event
+     on the window, which the Companion app turns into a vibration. */
+  _haptic() {
+    if (this._config && this._config.haptic) window.dispatchEvent(new CustomEvent("haptic", { detail: "selection", bubbles: true, composed: true }));
+  }
+
   _tileTap(ev, path) {
     if (ev.composedPath().some((el) => el.classList && el.classList.contains("tappable"))) return;
+    this._haptic();
     navNavigate(navAbsolutePath(path), ev.currentTarget);
   }
 
@@ -772,6 +781,7 @@ class NavigationCard extends HTMLElement {
   /* ----- interaction ----- */
 
   _tap(def, index) {
+    if (!(def.tap_action && def.tap_action.action === "none")) this._haptic();
     if (index !== null && def._variants && def._variants.length) {
       if (this._openKey === index) this._close();
       else this._open(index, false);
@@ -878,6 +888,7 @@ const NAV_LABELS = {
   animation_duration: "Animation time (ms)",
   overlay: "Drop-down overlays the page",
   close_on_navigate: "Close the drop-down after navigating",
+  haptic: "Haptic feedback on taps",
   drawer_background: "Background of the drop-down",
 };
 
@@ -886,6 +897,7 @@ const NAV_HELPERS = {
   mode: "Bar is the navigation bar. Page shows the cards of the items in the page itself, with no bar and no drop-downs (for a phone's rooms page).",
   overlay: "Off pushes the content below down instead.",
   close_on_navigate: "The new page shows the row open and slides it closed.",
+  haptic: "A light tick on the phone when an item or a tile is tapped (the Home Assistant app turns it into a vibration).",
   drawer_background: "Any CSS background, for example linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)) to keep the row readable over a picture. An item or a second row can set its own in YAML.",
 };
 
@@ -918,6 +930,7 @@ class NavigationCardEditor extends HTMLElement {
       { name: "animation_duration", selector: { number: { min: 0, max: 2000, mode: "box", unit_of_measurement: "ms" } } },
       { name: "overlay", selector: { boolean: {} } },
       { name: "close_on_navigate", selector: { boolean: {} } },
+      { name: "haptic", selector: { boolean: {} } },
       { name: "drawer_background", selector: { text: {} } },
     ];
   }

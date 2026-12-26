@@ -57,6 +57,7 @@ items:
 | `animation_duration` | `250` | Milliseconds for the drop-down. Switching between rows is instant: a fade would stop blurred buttons from showing the page behind them. |
 | `overlay` | `true` | The drop-down floats over the page. `false` pushes the content below down. |
 | `close_on_navigate` | `true` | After navigating from an open row, the new page shows it open and slides it closed. |
+| `haptic` | `false` | A light tick on the phone when the card handles a tap: an item or anchor in the bar, opening a drop-down, or a tile in page mode. The card sends Home Assistant's `haptic` event (type `selection`) on the window, and the Home Assistant app turns it into a vibration. Nothing happens on a desktop browser. Taps on the cards inside a drop-down or a tile are those cards' own and give no tick. Unverified on a phone. |
 | `drawer_background` | transparent | Any CSS `background` for the drop-down row, for example a dark gradient so the row stays readable over a camera picture: `linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0))`. A view's card can set it to override the template; an item or one `second_row` entry can set its own (most specific wins). `--navigation-card-drawer-background` does the same for the whole card from CSS. |
 | `style` | none | CSS added inside the card, for example `:host { --navigation-card-font-family: Urbanist; }`. Put it in a template and every view that uses the template gets it. (`card_mod:` on a view's card is not read from a template, because card-mod only looks at the card's own config.) |
 
