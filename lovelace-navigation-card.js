@@ -515,20 +515,24 @@ class NavigationCard extends HTMLElement {
           color: var(--navigation-card-text-color, var(--primary-text-color));
         }
         .bar {
+          position: relative;
           display: grid;
-          grid-template-columns: auto minmax(0, 1fr) auto;
+          grid-template-columns: var(--nav-side, auto) minmax(0, 1fr) var(--nav-side, auto);
+          grid-template-rows: auto auto;
           align-items: stretch;
-          column-gap: var(--navigation-card-anchor-gap, 16px);
-          padding: var(--navigation-card-padding, 0 16px);
+          padding: 0;
           background: var(--navigation-card-background, transparent);
           -webkit-backdrop-filter: var(--navigation-card-backdrop-filter, none);
           backdrop-filter: var(--navigation-card-backdrop-filter, none);
         }
-        .anchor { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+        .anchor { grid-row: 1; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding-top: var(--nav-pt, 0px); padding-bottom: var(--nav-pb, 0px); }
+        .anchor.left { grid-column: 1; padding-left: var(--nav-pl, 16px); align-items: flex-start; }
+        .anchor.right { grid-column: 3; padding-right: var(--nav-pr, 16px); align-items: flex-end; }
+        .anchor-text { width: max-content; max-width: 100%; }
         .anchor[hidden] { display: none; }
         .anchor.tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .anchor-text { font-size: var(--navigation-card-anchor-font-size, 28px); font-weight: var(--navigation-card-anchor-font-weight, 300); display: flex; align-items: center; gap: 8px; }
-        .clock {
+        .clock, .probe-clock {
           font-family: var(--navigation-card-clock-font-family, var(--navigation-card-font-family)), system-ui, -apple-system, "Segoe UI", sans-serif;
           font-size: var(--navigation-card-clock-size, 60px);
           font-weight: var(--navigation-card-clock-weight, 200);
@@ -542,31 +546,42 @@ class NavigationCard extends HTMLElement {
           font-weight: var(--navigation-card-date-weight, 200);
           line-height: 1.3;
           margin-top: 4px;
+          /* The date never widens the corner: it shrinks to fit (see _fitDate). */
+          contain: inline-size; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
         }
-        .middle { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-        .top { display: flex; justify-content: center; align-items: center; gap: var(--navigation-card-item-gap, 48px); }
+        .clock { white-space: nowrap; align-self: stretch; }
+        .date { align-self: stretch; }
+        .middle { display: contents; }
+        .top { grid-column: 2; grid-row: 1; display: flex; justify-content: center; align-items: stretch; gap: var(--nav-igap, 8px); min-width: 0; overflow: hidden; }
         .item {
           appearance: none; -webkit-appearance: none; background: none; border: 0; color: inherit; font: inherit;
-          font-size: var(--navigation-card-item-font-size, 20px);
+          font-size: var(--nav-fs, var(--navigation-card-item-font-size, 20px));
           font-weight: var(--navigation-card-item-font-weight, 400);
-          padding: 8px 4px; position: relative; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+          padding: var(--nav-pt, 0px) var(--nav-ip, 20px) var(--nav-pb, 0px);
+          flex: 0 0 auto; white-space: nowrap; cursor: pointer; display: flex; align-items: center; justify-content: center;
           opacity: var(--navigation-card-item-opacity, 0.75); -webkit-tap-highlight-color: transparent;
         }
         .item[hidden] { display: none; }
+        .item-inner { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; }
         .item.active, .item.selected { opacity: 1; }
-        .item.active::after, .item.selected::after {
-          content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 2px; border-radius: 1px;
+        .item.active .item-inner::after, .item.selected .item-inner::after {
+          content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px;
           background: var(--navigation-card-selected-color, var(--accent-color, var(--primary-color)));
         }
-        .item.active::after { background: var(--navigation-card-active-color, var(--primary-color)); }
-        .dot { position: absolute; top: 4px; right: -6px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot-color, #f59e0b); }
+        .item.active .item-inner::after { background: var(--navigation-card-active-color, var(--primary-color)); }
+        .probe { position: absolute; visibility: hidden; pointer-events: none; width: var(--navigation-card-item-min-font-size, 16px);
+          padding: var(--navigation-card-padding, 0 16px); font-size: var(--navigation-card-item-font-size, 20px);
+          column-gap: var(--navigation-card-item-gap, 48px); row-gap: var(--navigation-card-item-dead-zone, 8px); }
+        .probe-clock { position: absolute; visibility: hidden; pointer-events: none; }
+        .dot { position: absolute; top: 4px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot-color, #f59e0b); }
         .dot[hidden] { display: none; }
         .drawer {
           display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr;
           transition: grid-template-rows var(--nav-dur) ease;
           background: var(--navigation-card-drawer-background, transparent);
         }
-        .overlay .drawer { position: absolute; top: 100%; left: 0; right: 0; }
+        .drawer { grid-column: 2; grid-row: 2; }
+        .overlay .drawer { position: absolute; top: 100%; left: var(--nav-side, 0px); right: var(--nav-side, 0px); }
         .drawer.open { grid-template-rows: 1fr; }
         .no-anim .drawer, .no-anim .pane { transition: none; }
         .drawer-inner { min-height: 0; min-width: 0; overflow: hidden; }
@@ -585,9 +600,12 @@ class NavigationCard extends HTMLElement {
           <div class="drawer" part="drawer"><div class="drawer-inner"><div class="panes"></div></div></div>
         </div>
         <div class="anchor right" part="right"></div>
+        <div class="probe"></div><div class="probe-clock">00:00</div>
       </div>`);
     const root = this.shadowRoot;
     this._barEl = root.querySelector(".bar");
+    this._probe = root.querySelector(".probe");
+    this._probeClock = root.querySelector(".probe-clock");
     this._top = root.querySelector(".top");
     this._drawer = root.querySelector(".drawer");
     this._panesEl = root.querySelector(".panes");
@@ -600,21 +618,24 @@ class NavigationCard extends HTMLElement {
       const btn = document.createElement("button");
       btn.className = "item";
       btn.type = "button";
+      const inner = document.createElement("span");
+      inner.className = "item-inner";
+      btn.appendChild(inner);
       if (item.icon) {
         const icon = document.createElement("ha-icon");
         icon.setAttribute("icon", item.icon);
-        btn.appendChild(icon);
+        inner.appendChild(icon);
       }
       if (item.name !== undefined) {
         const label = document.createElement("span");
         label.textContent = item.name;
-        btn.appendChild(label);
+        inner.appendChild(label);
       }
       const dot = document.createElement("span");
       dot.className = "dot";
       dot.hidden = true;
       if (item.indicator && item.indicator.color) dot.style.setProperty("--dot-color", item.indicator.color);
-      btn.appendChild(dot);
+      inner.appendChild(dot);
       btn.addEventListener("click", () => this._tap(item, index));
       this._top.appendChild(btn);
       return { btn, dot, item };
@@ -627,6 +648,87 @@ class NavigationCard extends HTMLElement {
     this._path = this._path || location.pathname;
     this._update();
     this._tickClock();
+    if (window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => {
+        const w = this._barEl.clientWidth;
+        if (w !== this._lastW) this._fit();
+      });
+      this._ro.observe(this._barEl);
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => this._fit());
+  }
+
+  /* ----- sizing: corners, hit boxes, shrink-to-fit ----- */
+
+  _fit() {
+    if (!this._built || this._config.mode === "page") return;
+    const bar = this._barEl;
+    const width = bar.clientWidth;
+    this._lastW = width;
+    if (!width) return;
+    const px = (v) => parseFloat(v) || 0;
+    const cs = getComputedStyle(this._probe);
+    const pt = px(cs.paddingTop), pr = px(cs.paddingRight), pb = px(cs.paddingBottom), pl = px(cs.paddingLeft);
+    const gap = px(cs.columnGap), dead = px(cs.rowGap), fs = px(cs.fontSize);
+    const minFs = Math.min(fs, px(cs.width));
+    const set = (k, v) => bar.style.setProperty(k, v);
+    set("--nav-pt", pt + "px"); set("--nav-pb", pb + "px"); set("--nav-pl", pl + "px"); set("--nav-pr", pr + "px");
+    // Both corners get the width of the clock face (or of the widest other content) plus padding.
+    set("--nav-side", "max-content");
+    let content = 0;
+    const clockAnchor = this.shadowRoot.querySelector(".clock") ? this.shadowRoot.querySelector(".right") : null;
+    if (clockAnchor && !clockAnchor.hidden) content = this._probeClock.offsetWidth;
+    for (const side of ["left", "right"]) {
+      const el = this.shadowRoot.querySelector("." + side);
+      if (!el._def || el.hidden || el.querySelector(":scope > .clock")) continue;
+      const child = el.firstElementChild;
+      if (child) content = Math.max(content, child.offsetWidth);
+    }
+    set("--nav-side", Math.ceil(content + Math.max(pl, pr)) + "px");
+    this._fitDate();
+    // The row: hit boxes meet in the middle of each gap, minus the dead zone.
+    const items = this._itemEls.map((e) => e.btn).filter((b) => !b.hidden);
+    const avail = this.shadowRoot.querySelector(".top").clientWidth;
+    const floor = Math.min(gap, dead + 8);
+    let g = gap, f = fs;
+    const apply = () => {
+      set("--nav-igap", Math.min(dead, g) + "px");
+      set("--nav-ip", Math.max(0, (g - dead) / 2) + "px");
+      set("--nav-fs", f + "px");
+    };
+    const total = () => items.reduce((n, b) => n + b.offsetWidth, 0) + Math.max(0, items.length - 1) * Math.min(dead, g);
+    apply();
+    let guard = 200;
+    while (items.length && total() > avail + 0.5 && guard-- > 0) {
+      if (g > floor) g = Math.max(floor, g - 2);
+      else if (f > minFs) f = Math.max(minFs, f - 1);
+      else break;
+      apply();
+    }
+  }
+
+  _fitDate() {
+    const dateEl = this.shadowRoot.querySelector(".date");
+    if (!dateEl || dateEl.hidden) return;
+    dateEl.style.fontSize = "";
+    const size = parseFloat(getComputedStyle(dateEl).fontSize) || 15;
+    const over = () => dateEl.scrollWidth > dateEl.clientWidth + 0.5;
+    const shrink = () => {
+      let s = size;
+      dateEl.style.fontSize = s + "px";
+      while (over() && s > 12) {
+        s -= 1;
+        dateEl.style.fontSize = s + "px";
+      }
+      return !over();
+    };
+    if (shrink()) return;
+    if (this._dateShortText && !this._dateShort) {
+      this._dateShort = true;
+      dateEl.textContent = this._dateShortText;
+      if (shrink()) return;
+    }
+    // last resort: the ellipsis in the CSS
   }
 
   _buildAnchor(el, def, side) {
@@ -851,6 +953,7 @@ class NavigationCard extends HTMLElement {
       dot.hidden = !(item.indicator && navCondition(item.indicator.conditions, hass));
     });
     this._renderClock();
+    this._fit();
   }
 
   _renderClock() {
@@ -873,6 +976,11 @@ class NavigationCard extends HTMLElement {
       const options = navIsObject(clock.date) ? clock.date : { weekday: "long", month: "long", day: "numeric" };
       dateEl.hidden = false;
       dateEl.textContent = new Intl.DateTimeFormat(locale, options).format(now);
+      this._dateShort = false;
+      this._dateShortText = navIsObject(clock.date)
+        ? null
+        : new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(now);
+      if (this._barEl) this._fitDate();
     }
   }
 

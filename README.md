@@ -173,8 +173,18 @@ Objects merge, lists are replaced. Templates are dashboard-level only. The card 
 
 ## Styling
 
-CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-selected-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-anchor-gap`, `--navigation-card-item-gap`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-clock-align` (`right` by default; `left` or `center`), `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
+CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-selected-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-item-gap`, `--navigation-card-item-dead-zone`, `--navigation-card-item-min-font-size`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-clock-align` (`right` by default; `left` or `center`), `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
 
+
+### Hit areas and fitting
+
+Every tappable box reaches the outer edge of the card: `--navigation-card-padding` moves the content inside the boxes, it never shrinks them. The left and right boxes have the same width (the width of the clock face, `00:00`, or of the widest other content, plus the padding), so the row of items is centred on the screen even when one side is hidden. Row items are as tall as the bar.
+
+`--navigation-card-item-gap` (default 48px) is the distance between the text of two neighbouring items. The hit boxes of two neighbours meet in the middle of that gap, minus `--navigation-card-item-dead-zone` (default 8px), a strip between them that does nothing when tapped. A gap smaller than the dead zone is the dead zone.
+
+When the items do not fit, the gap shrinks first (never below the dead zone plus 8px), then the item text, down to `--navigation-card-item-min-font-size` (default 16px). After that the row is clipped. Drop items with a per-item `visible` screen condition for smaller screens. The date shrinks to 12px, then switches to a short form (unless you set `clock.date` yourself), then ends with an ellipsis.
+
+`--navigation-card-anchor-gap` is no longer used.
 
 ### The line under an item
 

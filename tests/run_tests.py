@@ -94,7 +94,7 @@ def run():
         js(f"{sr}.querySelectorAll('.item')[0].click()")
         page.wait_for_timeout(400)
         js("document.body.style.setProperty('--primary-color', 'rgb(1, 2, 3)'); document.body.style.setProperty('--accent-color', 'rgb(4, 5, 6)')")
-        line = lambda i: js(f"getComputedStyle({sr}.querySelectorAll('.item')[{i}], '::after').backgroundColor")
+        line = lambda i: js(f"getComputedStyle({sr}.querySelectorAll('.item')[{i}].querySelector('.item-inner'), '::after').backgroundColor")
         both = js(f"{sr}.querySelectorAll('.item')[0].classList.contains('active') && {sr}.querySelectorAll('.item')[0].classList.contains('selected')")
         check("an item can be active and selected at once", both)
         check("when the item is both active and selected, the active colour wins", line(0) == "rgb(1, 2, 3)", line(0))
@@ -172,7 +172,7 @@ def run():
         make({**base, "items": [{"name": "Rooms", "second_row": {"type": "stub", "text": "WIDE", "w": 4000}}]})
         js(f"{sr}.querySelectorAll('.item')[0].click()")
         page.wait_for_timeout(400)
-        widths = js(f"(() => {{ const r = {sr}; return [r.querySelector('.pane').getBoundingClientRect().width, r.querySelector('.middle').getBoundingClientRect().width]; }})()")
+        widths = js(f"(() => {{ const r = {sr}; return [r.querySelector('.pane').getBoundingClientRect().width, r.querySelector('.drawer').getBoundingClientRect().width]; }})()")
         check("wide content stays inside the space between the anchors", widths[0] <= widths[1] + 1, widths)
 
         # 5. Item without a row navigates
@@ -549,6 +549,78 @@ def run():
         js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {template: '', mode: 'bar', animation_duration: 250, overlay: false, close_on_navigate: true, drawer_background: ''}}}))")
         out = js("window.__out")
         check("editor stores only changed options", out == {"type": "custom:navigation-card", "items": [{"name": "A"}], "overlay": False}, out)
+
+        # 14. Hit boxes
+        def vars_(d):
+            js("(d) => { const c = document.querySelector('navigation-card'); for (const k in d) c.style.setProperty(k, d[k]); window.dispatchEvent(new Event('resize')); }", d)
+            page.wait_for_timeout(120)
+
+        geo = f"""(() => {{ const r = {sr}; const q = (s) => r.querySelector(s).getBoundingClientRect();
+          const items = [...r.querySelectorAll('.item')].map(e => e.getBoundingClientRect());
+          const labels = [...r.querySelectorAll('.item-inner > span:not(.dot)')].map(e => e.getBoundingClientRect());
+          const line = [...r.querySelectorAll('.item')].map(e => e.querySelector('.item-inner').getBoundingClientRect());
+          return {{bar: q('.bar'), left: q('.left'), right: q('.right'), top: q('.top'), items, labels, line,
+                  clock: q('.clock'), date: q('.date'), dateEl: r.querySelector('.date').scrollWidth - r.querySelector('.date').clientWidth,
+                  fs: parseFloat(getComputedStyle(r.querySelector('.item')).fontSize)}}; }})()"""
+        reset()
+        make({**base, "items": [{"name": "Rooms", "path": "rooms"}, {"name": "Cameras", "path": "cameras"}, {"name": "Music", "path": "music"}, {"name": "More", "path": "more"}]}, 400)
+        g = js(geo)
+        check("left and right boxes have the same width", abs(g["left"]["width"] - g["right"]["width"]) < 0.5, (g["left"]["width"], g["right"]["width"]))
+        check("row items reach the top and bottom of the bar", all(abs(i["top"] - g["bar"]["top"]) < 0.5 and abs(i["bottom"] - g["bar"]["bottom"]) < 0.5 for i in g["items"]), (g["items"][0], g["bar"]))
+        check("the corner boxes reach the top and bottom of the bar", abs(g["left"]["top"] - g["bar"]["top"]) < 0.5 and abs(g["right"]["bottom"] - g["bar"]["bottom"]) < 0.5)
+        check("the corner boxes reach the outer edges", abs(g["left"]["left"] - g["bar"]["left"]) < 0.5 and abs(g["right"]["right"] - g["bar"]["right"]) < 0.5)
+        gaps = [g["items"][i + 1]["left"] - g["items"][i]["right"] for i in range(3)]
+        check("hit boxes are separated by the dead zone (8px)", all(abs(x - 8) < 0.5 for x in gaps), gaps)
+        tgaps = [g["labels"][i + 1]["left"] - g["labels"][i]["right"] for i in range(3)]
+        check("the text sits item-gap (48px) apart", all(abs(x - 48) < 1 for x in tgaps), tgaps)
+        check("the underline stays 8px under the text", all(abs(g["line"][i]["bottom"] - g["labels"][i]["bottom"] - 8) < 1.5 for i in range(4)), (g["line"][0], g["labels"][0]))
+        check("the row is centered between equal corners", abs((g["items"][0]["left"] - g["top"]["left"]) - (g["top"]["right"] - g["items"][-1]["right"])) < 1.5)
+
+        vars_({"--navigation-card-padding": "10px 24px 14px 40px"})
+        g2 = js(geo)
+        check("padding: the corner box still starts at the card edge", abs(g2["left"]["left"] - g2["bar"]["left"]) < 0.5)
+        check("padding: the home text is inside the box by the left padding", js(f"{sr}.querySelector('.anchor-text').getBoundingClientRect().left - {sr}.querySelector('.bar').getBoundingClientRect().left") >= 39.5)
+        check("padding: the clock ends right padding from the edge", abs(g2["bar"]["right"] - g2["clock"]["right"] - 24) < 1.5, (g2["bar"], g2["clock"]))
+        check("padding: items still fill the full height", all(abs(i["top"] - g2["bar"]["top"]) < 0.5 and abs(i["bottom"] - g2["bar"]["bottom"]) < 0.5 for i in g2["items"]))
+        check("padding: the bar grows by the top and bottom padding", abs(g2["bar"]["height"] - g["bar"]["height"] - 24) < 1.5, (g["bar"]["height"], g2["bar"]["height"]))
+        check("padding: left and right boxes stay equal", abs(g2["left"]["width"] - g2["right"]["width"]) < 0.5)
+
+        vars_({"--navigation-card-padding": "0 16px", "--navigation-card-item-gap": "4px"})
+        g3 = js(geo)
+        gaps = [g3["items"][i + 1]["left"] - g3["items"][i]["right"] for i in range(3)]
+        check("a gap smaller than the dead zone leaves no padding and gaps of the gap", all(abs(x - 4) < 0.5 for x in gaps) and abs(g3["items"][0]["width"] - g3["labels"][0]["width"]) < 1.5, (gaps, g3["items"][0]["width"], g3["labels"][0]["width"]))
+
+        vars_({"--navigation-card-item-gap": "48px", "--navigation-card-item-dead-zone": "20px"})
+        g4 = js(geo)
+        gaps = [g4["items"][i + 1]["left"] - g4["items"][i]["right"] for i in range(3)]
+        check("item-dead-zone sets the gap between hit boxes", all(abs(x - 20) < 0.5 for x in gaps), gaps)
+        js("() => { const c = document.querySelector('navigation-card'); c.style.cssText = ''; }")
+
+        # a hidden corner keeps its width, so the row stays centered
+        make({**base, "left": {"name": "Home", "path": "welcome", "visible": [{"condition": "state", "entity": "sensor.a", "state": "nope"}]}}, 300)
+        g5 = js(geo)
+        check("a hidden left corner keeps the row centered", abs((g5["top"]["left"] - g5["bar"]["left"]) - (g5["bar"]["right"] - g5["top"]["right"])) < 1.5, (g5["top"], g5["bar"]))
+
+        # too many items: the gap shrinks, then the text, then the row clips
+        many = [{"name": f"Item number {i}", "path": f"p{i}"} for i in range(12)]
+        reset()
+        make({**base, "items": many}, 400)
+        g6 = js(geo)
+        tot = sum(i["width"] for i in g6["items"]) + 8 * 11
+        check("overflow: the font shrinks no lower than 16px", g6["fs"] >= 15.99 and g6["fs"] < 20, g6["fs"])
+        check("overflow: the row never grows past its space", g6["top"]["width"] <= g6["bar"]["width"], g6["top"])
+        check("overflow: the row clips instead of pushing the corners", g6["right"]["right"] <= g6["bar"]["right"] + 0.5 and abs(g6["left"]["width"] - g6["right"]["width"]) < 0.5)
+        make({**base, "items": [{"name": n, "path": n} for n in ["Rooms", "Cameras", "Music", "More", "Energy"]]}, 400)
+        g7 = js(geo)
+        check("a row that fits keeps the full font size", abs(g7["fs"] - 20) < 0.01, g7["fs"])
+
+        # the date shrinks instead of widening the corner
+        check("the date does not overflow its corner", g["dateEl"] <= 0.5, g["dateEl"])
+        js("() => { document.getElementById('host').style.width = '560px'; window.dispatchEvent(new Event('resize')); }")
+        page.wait_for_timeout(250)
+        g8 = js(geo)
+        check("a narrow bar: the date still fits or ellipsizes inside the corner", g8["date"]["right"] <= g8["right"]["right"] + 0.5 and g8["date"]["left"] >= g8["right"]["left"] - 0.5, (g8["date"], g8["right"]))
+        js("() => { document.getElementById('host').style.width = '1000px'; }")
 
         browser.close()
     server.shutdown()
