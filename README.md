@@ -176,6 +176,16 @@ Objects merge, lists are replaced. Templates are dashboard-level only. The card 
 CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-selected-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-item-gap`, `--navigation-card-item-dead-zone`, `--navigation-card-item-min-font-size`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-clock-align` (`right` by default; `left` or `center`), `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
 
 
+### The query string
+
+Navigating keeps the current page's query string, for example `?kiosk`: on `/dashboard/welcome?kiosk`, a tap on an item with `path: cameras` goes to `/dashboard/cameras?kiosk`. This applies to items, the left and right corners, the tiles of a page-mode card, and to `navigate` actions (`tap_action`, `hold_action`, `double_tap_action`) in the cards of a drop-down or a corner. It does not apply to:
+
+- a path with its own query (`music?room=kitchen` is used as written);
+- a path on another dashboard (for example `/config`);
+- Home Assistant's own `edit` flag, which is never carried over.
+
+The query is read when the card or the drop-down is built, so a tile keeps the query the page had at that time. Cards outside the navigation card, such as the mobile navbar, are not changed.
+
 ### Date formats
 
 ```yaml

@@ -103,6 +103,32 @@ function navAbsolutePath(path) {
   return `/${navDashboardSegment()}/${path}`;
 }
 
+/* The current page's query string (for example ?kiosk), without Home Assistant's own edit flag. */
+function navQuery() {
+  const q = location.search.slice(1).split("&").filter((part) => part && part.split("=")[0] !== "edit").join("&");
+  return q ? `?${q}` : "";
+}
+
+/* A path inside this dashboard that has no query of its own keeps the current query when you navigate to it.
+   A path with its own query, and a path on another dashboard, is left as it is. */
+function navKeepQuery(path) {
+  const query = navQuery();
+  if (!query || typeof path !== "string" || !path || path.includes("?")) return path;
+  if (navAbsolutePath(path).split("/").filter(Boolean)[0] !== navDashboardSegment()) return path;
+  const hash = path.indexOf("#");
+  return hash < 0 ? path + query : path.slice(0, hash) + query + path.slice(hash);
+}
+
+/* The same for the navigate actions inside a card's configuration (the tiles in a drop-down and the cards in a corner). */
+function navKeepQueryInConfig(value) {
+  if (Array.isArray(value)) return value.map(navKeepQueryInConfig);
+  if (!navIsObject(value)) return value;
+  const out = {};
+  for (const key of Object.keys(value)) out[key] = navKeepQueryInConfig(value[key]);
+  if (out.action === "navigate" && typeof out.navigation_path === "string") out.navigation_path = navKeepQuery(out.navigation_path);
+  return out;
+}
+
 /* Navigation goes through Home Assistant's own navigate action (the one every card's tap_action uses), so the
    history, the dialogs and the unsaved-changes prompt behave exactly as for any other tap. */
 function navNavigate(path, from) {
@@ -110,7 +136,7 @@ function navNavigate(path, from) {
     new CustomEvent("hass-action", {
       bubbles: true,
       composed: true,
-      detail: { config: { tap_action: { action: "navigate", navigation_path: path } }, action: "tap" },
+      detail: { config: { tap_action: { action: "navigate", navigation_path: navKeepQuery(path) } }, action: "tap" },
     })
   );
 }
@@ -770,7 +796,7 @@ class NavigationCard extends HTMLElement {
 
   async _createCard(config) {
     const helpers = await window.loadCardHelpers();
-    return helpers.createCardElement(config);
+    return helpers.createCardElement(navKeepQueryInConfig(config));
   }
 
   /* ----- first display after arriving from a page with an open row ----- */
