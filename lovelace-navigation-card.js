@@ -526,6 +526,7 @@ class NavigationCard extends HTMLElement {
           backdrop-filter: var(--navigation-card-backdrop-filter, none);
         }
         .anchor { grid-row: 1; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding-top: var(--nav-pt, 0px); padding-bottom: var(--nav-pb, 0px); }
+        .anchor.left { justify-content: flex-end; padding-bottom: max(8px, calc(var(--nav-pb, 0px) + var(--nav-dateh, 0px))); }
         .anchor.left { grid-column: 1; padding-left: var(--nav-pl, 16px); align-items: flex-start; }
         .anchor.right { grid-column: 3; padding-right: var(--nav-pr, 16px); align-items: flex-end; }
         .anchor-text { width: max-content; max-width: 100%; }
@@ -546,23 +547,23 @@ class NavigationCard extends HTMLElement {
           font-weight: var(--navigation-card-date-weight, 200);
           line-height: 1.3;
           margin-top: 4px;
-          /* The date never widens the corner: it shrinks to fit (see _fitDate). */
-          contain: inline-size; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+          /* The date sits under the bar line and sizes itself: it never widens the corner, and it never takes taps from the row. */
+          white-space: nowrap; width: max-content; pointer-events: none;
         }
         .clock { white-space: nowrap; align-self: stretch; }
-        .date { align-self: stretch; }
+        .date { align-self: flex-end; }
         .middle { display: contents; }
         .top { grid-column: 2; grid-row: 1; display: flex; justify-content: center; align-items: stretch; gap: var(--nav-igap, 8px); min-width: 0; overflow: hidden; }
         .item {
           appearance: none; -webkit-appearance: none; background: none; border: 0; color: inherit; font: inherit;
           font-size: var(--nav-fs, var(--navigation-card-item-font-size, 20px));
           font-weight: var(--navigation-card-item-font-weight, 400);
-          padding: var(--nav-pt, 0px) var(--nav-ip, 20px) var(--nav-pb, 0px);
-          flex: 0 0 auto; white-space: nowrap; cursor: pointer; display: flex; align-items: center; justify-content: center;
+          padding: var(--nav-pt, 0px) var(--nav-ip, 20px) max(8px, calc(var(--nav-pb, 0px) + var(--nav-dateh, 0px)));
+          flex: 0 0 auto; white-space: nowrap; cursor: pointer; display: flex; align-items: flex-end; justify-content: center;
           opacity: var(--navigation-card-item-opacity, 0.75); -webkit-tap-highlight-color: transparent;
         }
         .item[hidden] { display: none; }
-        .item-inner { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; }
+        .item-inner { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; margin-bottom: -8px; }
         .item.active, .item.selected { opacity: 1; }
         .item.active .item-inner::after, .item.selected .item-inner::after {
           content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px;
@@ -685,7 +686,8 @@ class NavigationCard extends HTMLElement {
       if (child) content = Math.max(content, child.offsetWidth);
     }
     set("--nav-side", Math.ceil(content + Math.max(pl, pr)) + "px");
-    this._fitDate();
+    const dateEl = this.shadowRoot.querySelector(".date");
+    set("--nav-dateh", (dateEl && !dateEl.hidden ? dateEl.offsetHeight + px(getComputedStyle(dateEl).marginTop) : 0) + "px");
     // The row: hit boxes meet in the middle of each gap, minus the dead zone.
     const items = this._itemEls.map((e) => e.btn).filter((b) => !b.hidden);
     const avail = this.shadowRoot.querySelector(".top").clientWidth;
@@ -705,30 +707,6 @@ class NavigationCard extends HTMLElement {
       else break;
       apply();
     }
-  }
-
-  _fitDate() {
-    const dateEl = this.shadowRoot.querySelector(".date");
-    if (!dateEl || dateEl.hidden) return;
-    dateEl.style.fontSize = "";
-    const size = parseFloat(getComputedStyle(dateEl).fontSize) || 15;
-    const over = () => dateEl.scrollWidth > dateEl.clientWidth + 0.5;
-    const shrink = () => {
-      let s = size;
-      dateEl.style.fontSize = s + "px";
-      while (over() && s > 12) {
-        s -= 1;
-        dateEl.style.fontSize = s + "px";
-      }
-      return !over();
-    };
-    if (shrink()) return;
-    if (this._dateShortText && !this._dateShort) {
-      this._dateShort = true;
-      dateEl.textContent = this._dateShortText;
-      if (shrink()) return;
-    }
-    // last resort: the ellipsis in the CSS
   }
 
   _buildAnchor(el, def, side) {
@@ -976,11 +954,7 @@ class NavigationCard extends HTMLElement {
       const options = navIsObject(clock.date) ? clock.date : { weekday: "long", month: "long", day: "numeric" };
       dateEl.hidden = false;
       dateEl.textContent = new Intl.DateTimeFormat(locale, options).format(now);
-      this._dateShort = false;
-      this._dateShortText = navIsObject(clock.date)
-        ? null
-        : new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(now);
-      if (this._barEl) this._fitDate();
+      if (this._barEl && this._lastW) this._fit();
     }
   }
 

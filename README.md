@@ -182,7 +182,7 @@ Every tappable box reaches the outer edge of the card: `--navigation-card-paddin
 
 `--navigation-card-item-gap` (default 48px) is the distance between the text of two neighbouring items. The hit boxes of two neighbours meet in the middle of that gap, minus `--navigation-card-item-dead-zone` (default 8px), a strip between them that does nothing when tapped. A gap smaller than the dead zone is the dead zone.
 
-When the items do not fit, the gap shrinks first (never below the dead zone plus 8px), then the item text, down to `--navigation-card-item-min-font-size` (default 16px). After that the row is clipped. Drop items with a per-item `visible` screen condition for smaller screens. The date shrinks to 12px, then switches to a short form (unless you set `clock.date` yourself), then ends with an ellipsis.
+When the items do not fit, the gap shrinks first (never below the dead zone plus 8px), then the item text, down to `--navigation-card-item-min-font-size` (default 16px). After that the row is clipped. Drop items with a per-item `visible` screen condition for smaller screens. The date is not part of the fitting: it sits under the clock, right-aligned, at its own size, and it can be wider than the clock without changing the corner width or taking taps from the row. The text of Home, the items and the clock digits is aligned to the bottom of the clock line, with the date hanging below; the hit boxes still run the full height of the card.
 
 `--navigation-card-anchor-gap` is no longer used.
 
