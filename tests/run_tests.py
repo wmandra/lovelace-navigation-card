@@ -635,6 +635,30 @@ def run():
         g3 = js(geo)
         check("with no date the text still ends near the clock bottom", abs(g3["labels"][0]["bottom"] - g3["clock"]["bottom"]) < 10, (g3["labels"][0]["bottom"], g3["clock"]["bottom"]))
 
+        # 15. Date options
+        def date_text(cfg):
+            make({**base, "right": {"content": "clock", "clock": cfg}}, 250)
+            return js(f"(() => {{ const d = {sr}.querySelector('.date'); return d.hidden ? null : d.textContent; }})()")
+        import datetime
+        now = datetime.datetime.now()
+        d_full = date_text({})
+        check("default date is weekday, month and day", d_full and "," in d_full and len(d_full) > 8, d_full)
+        check("date: full matches the default", date_text({"date": "full"}) == d_full)
+        check("date: medium is shorter than full", len(date_text({"date": "medium"})) <= len(d_full))
+        check("date: short is numeric", any(c.isdigit() for c in date_text({"date": "short"})) and "/" in date_text({"date": "short"}), date_text({"date": "short"}))
+        check("date: day is only the weekday", date_text({"date": "day"}).isalpha(), date_text({"date": "day"}))
+        check("date: month_day has no weekday", "," not in date_text({"date": "month_day"}), date_text({"date": "month_day"}))
+        check("date: false hides it", date_text({"date": False}) is None)
+        check("date: none hides it", date_text({"date": "none"}) is None)
+        check("date: Intl options still work", date_text({"date": {"month": "long"}}) == now.strftime("%B"), date_text({"date": {"month": "long"}}))
+        make({**base, "right": {"content": "clock", "clock": {"date": False}}}, 250)
+        r1 = js(f"{sr}.querySelector('.right').getBoundingClientRect().height")
+        make(base, 250)
+        r2 = js(f"{sr}.querySelector('.right').getBoundingClientRect().height")
+        check("hiding the date makes the card shorter", r1 < r2 - 10, (r1, r2))
+        err = js("(c) => { try { document.createElement('navigation-card').setConfig(c); return ''; } catch (e) { return e.message; } }", {"type": "x", "items": [], "right": {"content": "clock", "clock": {"date": "bogus"}}})
+        check("rejects: an unknown date preset", err != "", err)
+
         browser.close()
     server.shutdown()
     print()

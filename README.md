@@ -82,7 +82,7 @@ items:
 | `content` | `text` (default for `left`), `clock` (default for `right`) or `card`. |
 | `name`, `icon` | For `text`. |
 | `card` | For `content: card`. The card handles its own taps. |
-| `clock` | `hour12` (default `false`) and `date` (`false` to hide, or Intl options; default weekday, month, day). Uses the Home Assistant language. |
+| `clock` | `hour12` (default `false`) and `date`: a preset (`full` is the default, `medium`, `month_day`, `short`, `day`), `none` or `false` to hide it, or your own `Intl.DateTimeFormat` options. Uses the Home Assistant language. |
 | `path`, `tap_action` | Same as items. Tapping an anchor for the page you are already on closes an open row. |
 | `visible` | Condition, for example `{condition: screen, min_width: 900}` to drop an anchor on narrow screens. |
 
@@ -175,6 +175,17 @@ Objects merge, lists are replaced. Templates are dashboard-level only. The card 
 
 CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-selected-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-item-gap`, `--navigation-card-item-dead-zone`, `--navigation-card-item-min-font-size`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-clock-align` (`right` by default; `left` or `center`), `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
 
+
+### Date formats
+
+```yaml
+right:
+  content: clock
+  clock:
+    date: medium       # full | medium | month_day | short | day | none | false
+```
+
+In English: `full` Sunday, December 27 · `medium` Sun, Dec 27 · `month_day` December 27 · `short` 12/27 · `day` Sunday. For anything else pass Intl options, for example `date: {weekday: short, day: numeric}`. With the date hidden the card is shorter by the height of the date row.
 
 ### Hit areas and fitting
 

@@ -243,6 +243,12 @@ function navNormalize(config) {
   if (config.mode !== undefined && config.mode !== null && !["bar", "page"].includes(config.mode)) throw new Error("'mode' must be 'bar' or 'page'");
   const duration = config.animation_duration === undefined ? NAV_DEFAULTS.animation_duration : Number(config.animation_duration);
   if (Number.isNaN(duration) || duration < 0) throw new Error("'animation_duration' must be a number of milliseconds");
+  for (const side of ["left", "right"]) {
+    const date = config[side] && config[side].clock && config[side].clock.date;
+    if (typeof date === "string" && date !== "none" && !NAV_DATE_PRESETS[date]) {
+      throw new Error(`'${side}.clock.date' must be ${Object.keys(NAV_DATE_PRESETS).concat("none", "false").join(", ")} or Intl options`);
+    }
+  }
   const normalized = items.map((item, index) => {
     if (!navIsObject(item)) throw new Error(`Item ${index + 1} must be a mapping`);
     const out = { ...item };
@@ -270,6 +276,22 @@ function navNormalize(config) {
 }
 
 /* ---------- the card ---------- */
+
+const NAV_DATE_PRESETS = {
+  full: { weekday: "long", month: "long", day: "numeric" },
+  medium: { weekday: "short", month: "short", day: "numeric" },
+  month_day: { month: "long", day: "numeric" },
+  short: { month: "numeric", day: "numeric" },
+  day: { weekday: "long" },
+};
+
+/* clock.date: a preset name, Intl options, or false / "none" to hide. Undefined is the "full" preset. */
+function navDateOptions(date) {
+  if (date === undefined || date === null) return NAV_DATE_PRESETS.full;
+  if (date === false || date === "none") return null;
+  if (typeof date === "string") return NAV_DATE_PRESETS[date] || NAV_DATE_PRESETS.full;
+  return navIsObject(date) ? date : NAV_DATE_PRESETS.full;
+}
 
 class NavigationCard extends HTMLElement {
   static get state() {
@@ -948,14 +970,15 @@ class NavigationCard extends HTMLElement {
     }).format(now);
     el.textContent = time;
     const dateEl = this.shadowRoot.querySelector(".date");
-    if (clock.date === false) {
+    const options = navDateOptions(clock.date);
+    const wasHidden = dateEl.hidden;
+    if (!options) {
       dateEl.hidden = true;
     } else {
-      const options = navIsObject(clock.date) ? clock.date : { weekday: "long", month: "long", day: "numeric" };
       dateEl.hidden = false;
       dateEl.textContent = new Intl.DateTimeFormat(locale, options).format(now);
-      if (this._barEl && this._lastW) this._fit();
     }
+    if (this._barEl && this._lastW && (wasHidden !== dateEl.hidden || !dateEl.hidden)) this._fit();
   }
 
   _tickClock() {
