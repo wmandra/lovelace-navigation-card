@@ -149,6 +149,10 @@ navigation_templates:
 - No title is shown. Items without cards and items that are not `visible` are skipped. `left` and `right` are ignored.
 - `--navigation-card-page-gap` (default `8px`) sets the space between tiles and `--navigation-card-tile-radius` their corner radius.
 
+## Visual editor
+
+The editor has the template name and mode at the top, then collapsible **Behavior** (animation, overlay, close on navigate, haptic) and **Appearance** (drawer background, extra CSS) groups. A YAML box below holds `items`, `left`, `right` and `visible`. The card shows a sample in the card picker.
+
 ## Templates
 
 Add a top-level `navigation_templates` key to the dashboard (raw configuration editor), then use it in each view:

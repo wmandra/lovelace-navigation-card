@@ -20,6 +20,7 @@ const NAV_DEFAULTS = {
   close_on_navigate: true,
   haptic: false,
   drawer_background: "",
+  style: "",
 };
 
 /* ---------- state kept across views ----------
@@ -354,10 +355,11 @@ class NavigationCard extends HTMLElement {
     return document.createElement("navigation-card-editor");
   }
 
+  /* The picker previews the card with this. The items have no paths, so nothing in the preview goes anywhere. */
   static getStubConfig() {
     return {
       items: [
-        { name: "Home", path: "home" },
+        { name: "Home", icon: "mdi:home" },
         { name: "More", second_row: { type: "markdown", content: "Second row" } },
       ],
     };
@@ -1028,7 +1030,11 @@ const NAV_LABELS = {
   close_on_navigate: "Close the drop-down after navigating",
   haptic: "Haptic feedback on taps",
   drawer_background: "Background of the drop-down",
+  style: "Extra CSS",
 };
+
+/* What the YAML box edits; the form has the rest. */
+const NAV_YAML_KEYS = ["items", "left", "right", "visible"];
 
 const NAV_HELPERS = {
   template: "Name under navigation_templates in the dashboard. Settings below override the template.",
@@ -1036,6 +1042,7 @@ const NAV_HELPERS = {
   overlay: "Off pushes the content below down instead.",
   close_on_navigate: "The new page shows the row open and slides it closed.",
   haptic: "A light tick on the phone when an item or a tile is tapped (the Home Assistant app turns it into a vibration).",
+  style: "CSS added inside the card, for example :host { --navigation-card-font-family: Urbanist; }. Put it in a template and every view that uses the template gets it.",
   drawer_background: "Any CSS background, for example linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)) to keep the row readable over a picture. An item or a second row can set its own in YAML.",
 };
 
@@ -1062,14 +1069,20 @@ class NavigationCardEditor extends HTMLElement {
   }
 
   _schema() {
+    const group = (name, title, icon, schema) => ({ type: "expandable", name, title, icon, flatten: true, schema });
     return [
       { name: "template", selector: { text: {} } },
       { name: "mode", selector: { select: { mode: "dropdown", options: [{ value: "bar", label: "Bar with drop-downs" }, { value: "page", label: "Page of cards" }] } } },
-      { name: "animation_duration", selector: { number: { min: 0, max: 2000, mode: "box", unit_of_measurement: "ms" } } },
-      { name: "overlay", selector: { boolean: {} } },
-      { name: "close_on_navigate", selector: { boolean: {} } },
-      { name: "haptic", selector: { boolean: {} } },
-      { name: "drawer_background", selector: { text: {} } },
+      group("behavior", "Behavior", "mdi:tune-variant", [
+        { name: "animation_duration", selector: { number: { min: 0, max: 2000, mode: "box", unit_of_measurement: "ms" } } },
+        { name: "overlay", selector: { boolean: {} } },
+        { name: "close_on_navigate", selector: { boolean: {} } },
+        { name: "haptic", selector: { boolean: {} } },
+      ]),
+      group("appearance", "Appearance", "mdi:palette-outline", [
+        { name: "drawer_background", selector: { text: {} } },
+        { name: "style", selector: { text: { multiline: true } } },
+      ]),
     ];
   }
 
@@ -1085,8 +1098,8 @@ class NavigationCardEditor extends HTMLElement {
       </style>
       <ha-form></ha-form>
       <div class="section">
-        <div class="title">Items and anchors</div>
-        <div class="help">YAML for <code>items</code>, <code>left</code> and <code>right</code> (see the README).</div>
+        <div class="title">Items, anchors and visibility</div>
+        <div class="help">YAML for <code>items</code>, <code>left</code>, <code>right</code> and <code>visible</code> (see the README).</div>
         <div id="yaml"></div>
         <div class="error" id="error"></div>
       </div>`;
@@ -1095,6 +1108,7 @@ class NavigationCardEditor extends HTMLElement {
     this._form.computeHelper = (s) => {
       const h = NAV_HELPERS[s.name];
       const d = NAV_DEFAULTS[s.name];
+      if (d === undefined) return h;
       return h ? `${h} (Default: ${d === "" ? "none" : d})` : `Default: ${d === "" ? "none" : d}`;
     };
     this._form.addEventListener("value-changed", (ev) => this._formChanged(ev));
@@ -1120,7 +1134,7 @@ class NavigationCardEditor extends HTMLElement {
 
   _rest() {
     const rest = {};
-    for (const key of ["items", "left", "right"]) if (this._config[key] !== undefined) rest[key] = this._config[key];
+    for (const key of NAV_YAML_KEYS) if (this._config[key] !== undefined) rest[key] = this._config[key];
     return rest;
   }
 
@@ -1161,13 +1175,13 @@ class NavigationCardEditor extends HTMLElement {
     const value = detail.value;
     const error = this.shadowRoot.querySelector("#error");
     if (!navIsObject(value)) {
-      error.textContent = "Must be a mapping with items, left and right.";
+      error.textContent = "Must be a mapping with items, left, right and visible.";
       return;
     }
     error.textContent = "";
     this._lastJson = JSON.stringify(value);
     const out = { ...this._config };
-    for (const key of ["items", "left", "right"]) delete out[key];
+    for (const key of NAV_YAML_KEYS) delete out[key];
     this._fire({ ...out, ...value });
   }
 
@@ -1186,6 +1200,7 @@ if (!window.customCards.some((c) => c.type === "navigation-card")) {
     type: "navigation-card",
     name: "Navigation Card",
     description: "A top bar with anchors, a centered row of items and a drop-down second row that can hold any card.",
+    preview: true,
     documentationURL: "https://github.com/wmandra/lovelace-navigation-card",
   });
 }

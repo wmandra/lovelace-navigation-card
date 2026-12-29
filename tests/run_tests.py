@@ -545,10 +545,29 @@ def run():
         # 13. Editor shows defaults and writes a clean config
         js("""() => { const e = document.createElement('navigation-card-editor'); e.setConfig({type: 'custom:navigation-card', items: [{name: 'A'}]}); document.body.appendChild(e); window.__ed = e; window.__out = null; e.addEventListener('config-changed', ev => window.__out = ev.detail.config); }""")
         data = js("window.__ed._form.data")
-        check("editor form shows defaults", data == {"template": "", "mode": "bar", "animation_duration": 250, "overlay": True, "close_on_navigate": True, "haptic": False, "drawer_background": ""}, data)
+        check("editor form shows defaults", data == {"template": "", "mode": "bar", "animation_duration": 250, "overlay": True, "close_on_navigate": True, "haptic": False, "drawer_background": "", "style": ""}, data)
         js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {template: '', mode: 'bar', animation_duration: 250, overlay: false, close_on_navigate: true, drawer_background: ''}}}))")
         out = js("window.__out")
         check("editor stores only changed options", out == {"type": "custom:navigation-card", "items": [{"name": "A"}], "overlay": False}, out)
+        eg = js("""() => { const f = window.__ed._form; const names = (s) => s.flatMap(i => i.schema ? names(i.schema) : [i.name]);
+          const C = customElements.get('navigation-card');
+          const stub = C.getStubConfig();
+          return {groups: f.schema.filter(i => i.type === 'expandable').map(i => [i.name, i.title, i.flatten === true, names(i.schema)]),
+            top: f.schema.filter(i => i.type !== 'expandable').map(i => i.name),
+            groupHelp: [f.computeHelper({name: 'behavior'}), f.computeHelper({name: 'style'}).includes('Default: none'), f.computeHelper({name: 'haptic'}).includes('Default: false')],
+            preview: (window.customCards.find(c => c.type === 'navigation-card') || {}).preview,
+            stub: stub.items.map(i => [i.name, 'path' in i, 'tap_action' in i, !!i.second_row])}; }""")
+        check("editor groups", eg["groups"] == [["behavior", "Behavior", True, ["animation_duration", "overlay", "close_on_navigate", "haptic"]], ["appearance", "Appearance", True, ["drawer_background", "style"]]] and eg["top"] == ["template", "mode"], eg)
+        check("a group has no default text, a field has", eg["groupHelp"] == [None, True, True], eg["groupHelp"])
+        check("preview is on and the sample goes nowhere when clicked", eg["preview"] is True and eg["stub"] == [["Home", False, False, False], ["More", False, False, True]], eg)
+        js("window.__ed._form.dispatchEvent(new CustomEvent('value-changed', {detail: {value: {...window.__ed._form.data, style: ':host { color: red }'}}}))")
+        check("editor stores the extra CSS", js("window.__out").get("style") == ":host { color: red }", js("window.__out"))
+        js("window.__ed._yaml ? 0 : 0; window.__ed._yamlChanged({stopPropagation() {}, detail: {value: {items: [{name: 'B'}], visible: {condition: 'screen', min_width: 768}}}})")
+        out = js("window.__out")
+        check("the YAML box also edits visible and keeps the form's options", out.get("visible") == {"condition": "screen", "min_width": 768} and out.get("items") == [{"name": "B"}] and out.get("style") == ":host { color: red }", out)
+        js("window.__ed._yamlChanged({stopPropagation() {}, detail: {value: {items: [{name: 'B'}]}}})")
+        out = js("window.__out")
+        check("clearing visible in the YAML box removes it", "visible" not in out and out.get("style") == ":host { color: red }", out)
 
         # 14. Hit boxes
         def vars_(d):
