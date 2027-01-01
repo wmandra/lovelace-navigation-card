@@ -147,7 +147,7 @@ navigation_templates:
 - Generated cards of a `vertical-stack` container (the default) are each wrapped in a tile that navigates to the area's `navigation_path` when tapped (also with Enter or Space). A tap on something inside the card that has its own action (an element with class `tappable`) does that action instead.
 - Any other container is shown as it is, with no tile wrapping.
 - No title is shown. Items without cards and items that are not `visible` are skipped. `left` and `right` are ignored.
-- `--navigation-card-page-gap` (default `8px`) sets the space between tiles and `--navigation-card-tile-radius` their corner radius.
+- The space between tiles and their corner radius are theme variables (`--navigation-card-page-gap`, `--navigation-card-tile-radius`; see [THEME_VARIABLES.md](THEME_VARIABLES.md)).
 
 ## Visual editor
 
@@ -177,7 +177,7 @@ Objects merge, lists are replaced. Templates are dashboard-level only. The card 
 
 ## Styling
 
-CSS variables (set them on the card with card-mod or in a theme): `--navigation-card-font-family`, `--navigation-card-text-color`, `--navigation-card-active-color`, `--navigation-card-selected-color`, `--navigation-card-background`, `--navigation-card-backdrop-filter`, `--navigation-card-drawer-background`, `--navigation-card-padding`, `--navigation-card-item-gap`, `--navigation-card-item-dead-zone`, `--navigation-card-item-min-font-size`, `--navigation-card-item-font-size`, `--navigation-card-item-font-weight`, `--navigation-card-item-opacity`, `--navigation-card-anchor-font-size`, `--navigation-card-clock-font-family`, `--navigation-card-clock-size`, `--navigation-card-clock-weight`, `--navigation-card-clock-line-height`, `--navigation-card-clock-letter-spacing`, `--navigation-card-clock-align` (`right` by default; `left` or `center`), `--navigation-card-date-size`, `--navigation-card-date-weight`, `--navigation-card-z-index`.
+Every CSS variable (set on the card with card-mod or in a theme) is listed, with its default and what it does, in [THEME_VARIABLES.md](THEME_VARIABLES.md).
 
 
 ### The query string
@@ -209,7 +209,6 @@ Every tappable box reaches the outer edge of the card: `--navigation-card-paddin
 
 When the items do not fit, the gap shrinks first (never below the dead zone plus 8px), then the item text, down to `--navigation-card-item-min-font-size` (default 16px). After that the row is clipped. Drop items with a per-item `visible` screen condition for smaller screens. The date is not part of the fitting: it sits under the clock, right-aligned, at its own size, and it can be wider than the clock without changing the corner width or taking taps from the row. The text of Home, the items and the clock digits is aligned to the bottom of the clock line, with the date hanging below; the hit boxes still run the full height of the card.
 
-`--navigation-card-anchor-gap` is no longer used.
 
 ### The line under an item
 
@@ -224,23 +223,15 @@ An item can be both, for example when you open More while on one of its pages. T
 
 When a second row (or the card made by `type: areas`) is a `custom:horizontal-scroller-card` that has no `item_style` or `active_item_style` of its own, the card gives it a look made from theme variables. Each setting is its own `--navigation-card-button-*` variable first, then the theme's `ha-card` variable, so by default the buttons look like any other card:
 
-| Variable | Falls back to |
-|---|---|
-| `--navigation-card-button-background` | `--ha-card-background`, then `--card-background-color` |
-| `--navigation-card-button-active-background` | the button background (the button of the page you are on) |
-| `--navigation-card-button-backdrop-filter` | `--ha-card-backdrop-filter`, else none |
-| `--navigation-card-button-border` | the whole border: `--ha-card-border-width` and `--ha-card-border-color` |
-| `--navigation-card-button-radius` | `--ha-card-border-radius`, else 12px |
-| `--navigation-card-button-box-shadow` | `--ha-card-box-shadow`, else none |
-| `--navigation-card-button-height` | 90px |
+The button variables (`--navigation-card-button-*`) are listed in [THEME_VARIABLES.md](THEME_VARIABLES.md#scroller-buttons-in-a-drop-down).
 
 The button card inside is made clear, so only the wrapper paints the glass. Set `item_style` or `active_item_style` on the scroller to replace the default completely.
 
 ## Notes
 
-- The drop-down overlays the page by default, so opening it never changes the page height. It sits above later cards through `z-index`; whether a sections view lets it escape its cell is unverified.
+- The drop-down overlays the page by default, so opening it never changes the page height. It sits above later cards through `z-index`. Whether a sections view lets it escape its cell has not been checked.
 - Open state and the last path are kept in the page (and in `sessionStorage` for reloads), because each view builds its own copy of the card.
-- Not built: hold actions, a visual editor for items (YAML editor instead), swipe gestures.
+- Not built: hold actions, swipe gestures. Items are edited as YAML in the editor, with no per-item form.
 
 ## Development
 
